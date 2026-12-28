@@ -1,0 +1,22 @@
+import { teacherClient as db } from '../../lib/supabase'
+import type { Question, Quiz } from '../../lib/types'
+
+export async function getQuiz(id: string): Promise<{ quiz: Quiz; questions: Question[] }> {
+  const [quiz, questions] = await Promise.all([
+    db.from('quizzes').select('id,title,description,updated_at').eq('id', id).single(),
+    db.from('questions').select('id,type,prompt,position,time_limit_s,points,answer_options(id,text,position,is_correct)')
+      .eq('quiz_id', id).order('position'),
+  ])
+  if (quiz.error) throw quiz.error
+  if (questions.error) throw questions.error
+  const sorted = (questions.data as Question[]).map((q) => ({
+    ...q, answer_options: [...q.answer_options].sort((a, b) => a.position - b.position),
+  }))
+  return { quiz: quiz.data as Quiz, questions: sorted }
+}
+
+export async function createSession(quizId: string): Promise<string> {
+  const { data, error } = await db.rpc('create_session', { p_quiz_id: quizId })
+  if (error) throw error
+  return data as string
+}

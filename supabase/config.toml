@@ -1,0 +1,12 @@
+project_id = "loomway"
+
+[auth]
+site_url = "http://localhost:5173"
+enable_anonymous_sign_ins = true
+
+[auth.rate_limit]
+anonymous_users = 300
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false

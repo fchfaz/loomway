@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test'
+
+test('buat kuis, mainkan, lihat hasil', async ({ page: teacher, browser }) => {
+  teacher.on('dialog', (d) => void d.accept())
+  await teacher.goto('/login')
+  await teacher.getByRole('button', { name: 'Belum punya akun? Daftar' }).click()
+  await teacher.getByPlaceholder('Nama Anda').fill('Bu Sari')
+  await teacher.getByPlaceholder('Email').fill(`guru${Date.now()}@example.com`)
+  await teacher.getByPlaceholder('Kata sandi').fill('rahasia-123')
+  await teacher.getByRole('button', { name: 'Daftar', exact: true }).click()
+
+  await teacher.getByPlaceholder('Judul kuis baru').fill('Kuis E2E')
+  await teacher.getByRole('button', { name: 'Buat kuis' }).click()
+  await teacher.getByRole('button', { name: 'Tambah soal' }).click()
+  await teacher.getByLabel('Pertanyaan').fill('2 + 2 = ?')
+  await teacher.getByLabel('Teks opsi 1').fill('Empat')
+  await teacher.getByLabel('Teks opsi 2').fill('Lima')
+  await teacher.getByRole('button', { name: 'Simpan soal' }).click()
+  await expect(teacher.getByText('1. 2 + 2 = ?')).toBeVisible()
+  await teacher.getByRole('button', { name: 'Mulai sesi' }).click()
+  const pin = (await teacher.locator('header span.tracking-widest').innerText()).trim()
+
+  const context = await browser.newContext({ viewport: { width: 375, height: 700 } })
+  const player = await context.newPage()
+  await player.goto('/join')
+  await player.getByPlaceholder('PIN 6 digit').fill(pin)
+  await player.getByPlaceholder('Nama panggilan').fill('Ani')
+  await player.getByRole('button', { name: 'Gabung' }).click()
+  await expect(player.getByText('Tunggu pengajar memulai')).toBeVisible()
+
+  await expect(teacher.getByText('Peserta (1)')).toBeVisible()
+  await teacher.getByRole('button', { name: 'Mulai', exact: true }).click()
+  await player.getByRole('button', { name: 'Empat' }).click()
+  await expect(player.getByText('Jawaban terkirim')).toBeVisible()
+  await player.reload() // reconnect: jawaban tetap tercatat
+  await expect(player.getByText('Jawaban terkirim')).toBeVisible()
+
+  await teacher.getByRole('button', { name: 'Tutup soal' }).click()
+  await expect(player.getByText('Benar!')).toBeVisible()
+  await teacher.getByRole('button', { name: 'Selesai' }).click()
+  await teacher.getByRole('link', { name: 'Lihat laporan' }).click()
+  await expect(teacher.getByRole('cell', { name: 'Ani' })).toBeVisible()
+  await expect(teacher.getByText('1/1 benar (100%)')).toBeVisible()
+  await context.close()
+})
