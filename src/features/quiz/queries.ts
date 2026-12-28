@@ -1,5 +1,10 @@
-import { teacherClient as db } from '../../lib/supabase'
+import { isLocalMode, teacherClient as db } from '../../lib/supabase'
 import type { Question, Quiz } from '../../lib/types'
+
+export interface CreateSessionOptions {
+  shuffleQuestions?: boolean
+  shuffleOptions?: boolean
+}
 
 export async function getQuiz(id: string): Promise<{ quiz: Quiz; questions: Question[] }> {
   const [quiz, questions] = await Promise.all([
@@ -15,8 +20,15 @@ export async function getQuiz(id: string): Promise<{ quiz: Quiz; questions: Ques
   return { quiz: quiz.data as Quiz, questions: sorted }
 }
 
-export async function createSession(quizId: string): Promise<string> {
-  const { data, error } = await db.rpc('create_session', { p_quiz_id: quizId })
+export async function createSession(quizId: string, options?: CreateSessionOptions): Promise<string> {
+  const args = isLocalMode
+    ? {
+        p_quiz_id: quizId,
+        p_shuffle_questions: Boolean(options?.shuffleQuestions),
+        p_shuffle_options: Boolean(options?.shuffleOptions),
+      }
+    : { p_quiz_id: quizId }
+  const { data, error } = await db.rpc('create_session', args)
   if (error) throw error
   return data as string
 }

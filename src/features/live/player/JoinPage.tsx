@@ -1,11 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Button, Card, ErrorNote, Input, Page } from '../../../components/ui'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { AppHeader, Button, Card, ErrorNote, Input, Page } from '../../../components/ui'
 import { errorText } from '../../../lib/errors'
+import { LanguageToggle, useI18n } from '../../../lib/i18n'
 import { playerClient as db } from '../../../lib/supabase'
 
 export function JoinPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const { t, lang } = useI18n()
+  const initialPin = (searchParams.get('pin') ?? '').replace(/\D/g, '').slice(0, 6)
+  const [pin, setPin] = useState(initialPin)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -27,29 +32,71 @@ export function JoinPage() {
         const { error } = await db.auth.signInAnonymously()
         if (error) throw error
       }
+      const cleanPin = pin.replace(/\s/g, '')
       const { data, error } = await db.rpc('join_session', {
-        p_pin: String(form.get('pin')).replace(/\s/g, ''), p_nickname: String(form.get('nickname')),
+        p_pin: cleanPin,
+        p_nickname: String(form.get('nickname')),
       })
       if (error) throw error
       navigate(`/play/${data}`)
     } catch (e) {
-      setError(errorText(e))
+      setError(errorText(e, lang))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <Page narrow>
-      <h1 className="text-2xl font-bold">Gabung kuis</h1>
-      <Card>
-        <form onSubmit={join} className="space-y-3">
-          <Input name="pin" placeholder="PIN 6 digit" inputMode="numeric" required maxLength={7} className="text-center text-2xl tracking-widest" />
-          <Input name="nickname" placeholder="Nama panggilan" required minLength={2} maxLength={20} />
-          <Button type="submit" className="w-full" disabled={busy}>Gabung</Button>
-          <ErrorNote message={error} />
-        </form>
-      </Card>
-    </Page>
+    <div className="min-h-screen bg-[#F6F7FB]">
+      <AppHeader
+        action={
+          <Link to="/login" className="text-sm font-medium text-indigo-700 hover:underline whitespace-nowrap shrink-0">
+            {t('join.teacherLink')}
+          </Link>
+        }
+      />
+      <Page narrow>
+        <div className="flex justify-end">
+          <LanguageToggle />
+        </div>
+        <Card className="space-y-5 p-6">
+          <div className="space-y-1 text-center">
+            <h1 className="text-2xl font-bold text-slate-900">{t('join.title')}</h1>
+            <p className="text-sm text-slate-600">{t('join.subtitle')}</p>
+          </div>
+          <form onSubmit={join} className="space-y-4">
+            <label className="block space-y-1.5 text-sm font-medium text-slate-700">
+              <span>{t('join.pinLabel')}</span>
+              <Input
+                name="pin"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/[^\d\s]/g, '').slice(0, 7))}
+                placeholder={t('join.pinPlaceholder')}
+                inputMode="numeric"
+                required
+                maxLength={7}
+                className="py-3 text-center font-mono text-3xl font-semibold tracking-[0.2em]"
+              />
+            </label>
+            <label className="block space-y-1.5 text-sm font-medium text-slate-700">
+              <span>{t('join.nicknameLabel')}</span>
+              <Input
+                name="nickname"
+                placeholder={t('join.nicknamePlaceholder')}
+                required
+                minLength={2}
+                maxLength={20}
+                autoFocus={initialPin.length === 6}
+                className="py-2.5 text-base"
+              />
+            </label>
+            <Button type="submit" className="w-full py-3 text-base" disabled={busy}>
+              {t('join.submit')}
+            </Button>
+            <ErrorNote message={error} />
+          </form>
+        </Card>
+      </Page>
+    </div>
   )
 }

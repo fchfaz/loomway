@@ -7,7 +7,7 @@ export interface Question {
   id: string; type: QuestionType; prompt: string; position: number
   time_limit_s: number; points: number; answer_options: Option[]
 }
-export interface Standing { nickname: string; score: number; rank: number }
+export interface Standing { nickname: string; score: number; rank: number; streak?: number }
 export interface SessionState {
   server_now: string; title: string; pin: string; status: Status
   position: number; total: number; opens_at: string | null; closes_at: string | null
@@ -23,5 +23,6 @@ export interface SessionState {
   me?: {
     nickname: string; answer_option_id: string | null; is_correct: boolean | null
     gained: number | null; score?: number; rank?: number; correct_count?: number
+    streak?: number; streak_bonus?: number
   }
 }
