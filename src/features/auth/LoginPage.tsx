@@ -5,6 +5,7 @@ import { AppHeader, Button, Card, ErrorNote, Input, Page, SuccessNote } from '..
 import { errorText } from '../../lib/errors'
 import { LanguageToggle, useI18n } from '../../lib/i18n'
 import { teacherClient } from '../../lib/supabase'
+import { ThemeToggle } from '../../lib/theme'
 import { useSession } from './AuthProvider'
 
 export function LoginPage() {
@@ -43,28 +44,29 @@ export function LoginPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#F6F7FB]">
+    <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
       <AppHeader />
       <Page>
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <ThemeToggle />
           <LanguageToggle />
         </div>
         <div className="grid items-center gap-10 py-4 lg:grid-cols-12 lg:py-10">
           <div className="space-y-8 lg:col-span-7">
             <div className="space-y-4">
-              <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              <h1 className="text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-5xl">
                 Loomway
               </h1>
-              <p className="max-w-xl text-lg leading-relaxed text-slate-600">
+              <p className="max-w-xl text-lg leading-relaxed text-slate-600 dark:text-slate-400">
                 {t('login.subtitle')}
               </p>
             </div>
-            <div className="grid gap-6 border-t border-slate-200 pt-6 sm:grid-cols-3">
+            <div className="grid gap-6 border-t border-slate-200 pt-6 dark:border-slate-800 sm:grid-cols-3">
               {features.map((f) => (
                 <div key={f.title} className="space-y-1.5">
-                  <f.icon className="h-5 w-5 text-indigo-700" aria-hidden="true" />
-                  <h2 className="text-sm font-semibold text-slate-900">{f.title}</h2>
-                  <p className="text-sm text-slate-600">{f.desc}</p>
+                  <f.icon className="h-5 w-5 text-indigo-700 dark:text-indigo-400" aria-hidden="true" />
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{f.title}</h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">{f.desc}</p>
                 </div>
               ))}
             </div>
@@ -72,7 +74,7 @@ export function LoginPage() {
 
           <div className="lg:col-span-5">
             <Card className="space-y-4 p-6">
-              <h2 className="text-xl font-semibold text-slate-900">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
                 {register ? t('login.registerTitle') : t('login.signInTitle')}
               </h2>
               <form onSubmit={submit} className="space-y-3">
@@ -97,19 +99,19 @@ export function LoginPage() {
               </Button>
               <ErrorNote message={error} />
               <SuccessNote message={info} />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
                 <button
                   type="button"
-                  className="font-medium text-indigo-700 hover:underline"
+                  className="font-medium text-indigo-700 hover:underline dark:text-indigo-400"
                   onClick={() => { setRegister(!register); setError(null); setInfo(null) }}
                 >
                   {register ? t('login.haveAccount') : t('login.noAccount')}
                 </button>
               </div>
             </Card>
-            <p className="mt-4 text-center text-sm text-slate-600">
+            <p className="mt-4 text-center text-sm text-slate-600 dark:text-slate-400">
               {t('login.playerPrompt')}{' '}
-              <Link to="/join" className="font-semibold text-indigo-700 hover:underline">
+              <Link to="/join" className="font-semibold text-indigo-700 hover:underline dark:text-indigo-400">
                 {t('login.playerLink')}
               </Link>
             </p>

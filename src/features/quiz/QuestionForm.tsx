@@ -52,7 +52,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
     <Card className="animate-fade-in-up">
       <form onSubmit={save} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block space-y-1 text-sm font-medium text-slate-700">
+          <label className="block space-y-1 text-sm font-medium text-slate-700 dark:text-slate-300">
             <span>{t('editor.questionType')}</span>
             <Select
               className="w-full"
@@ -66,7 +66,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
               <option value="true_false">{t('editor.typeTf')}</option>
             </Select>
           </label>
-          <label className="block space-y-1 text-sm font-medium text-slate-700">
+          <label className="block space-y-1 text-sm font-medium text-slate-700 dark:text-slate-300">
             <span>{t('editor.timeLimit')}</span>
             <Input
               type="number"
@@ -76,7 +76,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
               onChange={(e) => set({ time_limit_s: Number(e.target.value) })}
             />
           </label>
-          <label className="block space-y-1 text-sm font-medium text-slate-700">
+          <label className="block space-y-1 text-sm font-medium text-slate-700 dark:text-slate-300">
             <span>{t('editor.pointsLabel')}</span>
             <Input
               type="number"
@@ -88,9 +88,9 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
             />
           </label>
         </div>
-        <div className="grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
+        <div className="grid gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <p className="text-xs font-medium text-slate-500">{t('editor.timePresets')}</p>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('editor.timePresets')}</p>
             <div className="flex flex-wrap gap-1.5">
               {[10, 15, 20, 30, 45, 60, 90].map((sec) => (
                 <button
@@ -99,8 +99,8 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
                   onClick={() => set({ time_limit_s: sec })}
                   className={`whitespace-nowrap rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition ${
                     draft.time_limit_s === sec
-                      ? 'bg-indigo-700 text-white'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                      ? 'bg-indigo-700 text-white dark:bg-indigo-600'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
                   }`}
                 >
                   {sec}s
@@ -109,7 +109,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
             </div>
           </div>
           <div className="space-y-1.5">
-            <p className="text-xs font-medium text-slate-500">{t('editor.pointsPresets')}</p>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('editor.pointsPresets')}</p>
             <div className="flex flex-wrap gap-1.5">
               {[500, 1000, 1500, 2000].map((pts) => (
                 <button
@@ -118,8 +118,8 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
                   onClick={() => set({ points: pts })}
                   className={`whitespace-nowrap rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition ${
                     draft.points === pts
-                      ? 'bg-indigo-700 text-white'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                      ? 'bg-indigo-700 text-white dark:bg-indigo-600'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
                   }`}
                 >
                   {pts}
@@ -128,18 +128,18 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
             </div>
           </div>
         </div>
-        <label className="block space-y-1 text-sm font-medium text-slate-700">
+        <label className="block space-y-1 text-sm font-medium text-slate-700 dark:text-slate-300">
           <span>{t('editor.questionPrompt')}</span>
           <Input value={draft.prompt} maxLength={500} onChange={(e) => set({ prompt: e.target.value })} />
         </label>
         <fieldset className="space-y-2.5">
-          <legend className="text-sm font-medium text-slate-700">{t('editor.optionsLegend')}</legend>
+          <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('editor.optionsLegend')}</legend>
           {draft.options.map((option, i) => (
             <div key={i} className="flex items-center gap-2.5">
               <input
                 type="radio"
                 name="correct"
-                className="h-4 w-4 accent-indigo-700"
+                className="h-4 w-4 accent-indigo-700 dark:accent-indigo-500"
                 checked={option.is_correct}
                 aria-label={t('editor.optionCorrectAria', { n: i + 1 })}
                 onChange={() => set({ options: draft.options.map((o, j) => ({ ...o, is_correct: i === j })) })}
@@ -164,7 +164,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
           )}
         </fieldset>
         <ErrorNote message={error} />
-        <div className="flex gap-2 border-t border-slate-100 pt-3">
+        <div className="flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
           <Button type="submit" disabled={busy}>{t('editor.saveQuestion')}</Button>
           <Button variant="outline" onClick={onCancel}>{t('nav.cancel')}</Button>
         </div>

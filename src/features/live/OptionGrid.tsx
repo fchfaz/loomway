@@ -43,10 +43,10 @@ export function OptionGrid({
             type="button"
             disabled={disabled || !onPick}
             onClick={() => onPick?.(o.id)}
-            className={`relative min-h-[72px] overflow-hidden rounded-xl p-4 text-left text-white transition duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
+            className={`relative min-h-[72px] overflow-hidden rounded-xl p-4 text-left text-white transition duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:focus-visible:outline-white ${
               style.bg
             } ${interactive ? 'cursor-pointer active:scale-[0.985]' : 'cursor-default'} ${
-              isSelected ? 'ring-4 ring-slate-900/90' : ''
+              isSelected ? 'ring-4 ring-slate-900/90 dark:ring-white' : ''
             } ${isDimmed ? 'opacity-45' : 'opacity-100'}`}
           >
             {count !== null && (

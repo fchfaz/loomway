@@ -119,6 +119,12 @@ const idDict = {
   'editor.shuffleOptions': 'Acak urutan opsi',
   'editor.timePresets': 'Preset waktu:',
   'editor.pointsPresets': 'Preset poin:',
+  'editor.sessionMode': 'Mode sesi',
+  'editor.modeLive': 'Kuis langsung (host)',
+  'editor.modeSelfPaced': 'Mandiri (self-paced)',
+  'editor.teamMode': 'Mode tim (squad)',
+  'editor.teamCount': 'Jumlah tim',
+  'editor.instantTransition': 'Transisi soal instan (tanpa jeda 3 dtk)',
 
   // Bulk Import
   'bulk.title': 'Impor soal massal',
@@ -154,6 +160,7 @@ const idDict = {
   'preview.practiceNext': 'Soal berikutnya',
   'preview.practiceFinish': 'Lihat ringkasan',
   'preview.practiceCorrectCount': '{c}/{t} benar',
+  'preview.practiceRetryMissed': 'Ulangi yang salah ({n})',
 
   // Streaks
   'streak.badge': '{n}x beruntun',
@@ -196,6 +203,12 @@ const idDict = {
   'host.autoAdvanceIn': 'Lanjut otomatis dalam {n} detik…',
   'host.soundOn': 'Suara: Aktif',
   'host.soundOff': 'Suara: Mati',
+  'host.selfPacedBadge': 'Mandiri',
+  'host.teamModeBadge': 'Mode tim',
+  'host.selfPacedProgress': '{done}/{total} selesai',
+  'host.selfPacedStudentDone': 'Selesai',
+  'host.selfPacedStudentCount': '{a}/{t} terjawab',
+  'host.finishSelfPaced': 'Akhiri sesi & simpan laporan',
 
   // Play
   'play.removed': 'Anda telah dikeluarkan dari sesi ini.',
@@ -213,9 +226,15 @@ const idDict = {
   'play.finishedCorrect': '{n} benar',
   'play.joinAnother': 'Gabung sesi lain',
   'play.questionProgress': 'Soal {pos}/{total}',
+  'play.selfPacedDoneTitle': 'Semua soal selesai!',
+  'play.selfPacedDoneDesc': 'Anda telah menyelesaikan seluruh soal. Tunggu pengajar menutup sesi atau lihat peringkat sementara.',
+  'play.selfPacedWaitingClose': 'Skor tercatat secara otomatis.',
 
   // Leaderboard & Podium
   'board.title': 'Peringkat teratas',
+  'board.teamsTitle': 'Klasemen tim',
+  'board.teamAvg': 'Rata-rata {n}',
+  'board.teamMembers': '{n} anggota',
   'podium.title': 'Podium juara',
   'podium.subtitle': 'Tiga peserta dengan skor tertinggi di sesi ini.',
   'podium.points': '{n} poin',
@@ -237,8 +256,18 @@ const idDict = {
   'results.colBlank': 'Kosong',
   'results.colAccuracy': 'Akurasi',
   'results.noParticipants': 'Tidak ada peserta.',
-  'results.perQuestion': 'Akurasi per soal',
+  'results.perQuestion': 'Akurasi & distribusi per soal',
   'results.correctOf': '{c}/{t} benar',
+  'results.colTeam': 'Tim',
+  'results.clickRowHint': 'Klik baris peserta untuk melihat detail jawaban.',
+  'results.breakdownTitle': 'Detail jawaban: {name}',
+  'results.noAnswer': 'Tidak dijawab',
+  'results.yourAnswer': 'Jawaban',
+  'results.correctAnswer': 'Kunci',
+  'results.responseTime': '{s} dtk',
+  'results.distributionTitle': 'Distribusi jawaban',
+  'results.teamStandings': 'Klasemen tim',
+  'results.teamAvgLabel': 'Rata-rata poin',
 
   // Errors
   'err.not_allowed': 'Anda tidak punya akses untuk tindakan ini.',
@@ -374,6 +403,12 @@ const enDict: Record<TranslationKey, string> = {
   'editor.shuffleOptions': 'Shuffle option order',
   'editor.timePresets': 'Time presets:',
   'editor.pointsPresets': 'Points presets:',
+  'editor.sessionMode': 'Session mode',
+  'editor.modeLive': 'Live (host-paced)',
+  'editor.modeSelfPaced': 'Self-paced (students advance)',
+  'editor.teamMode': 'Team mode (squads)',
+  'editor.teamCount': 'Squads',
+  'editor.instantTransition': 'Instant transition (skip 3s countdown)',
 
   // Bulk Import
   'bulk.title': 'Bulk paste questions',
@@ -409,6 +444,7 @@ const enDict: Record<TranslationKey, string> = {
   'preview.practiceNext': 'Next question',
   'preview.practiceFinish': 'View summary',
   'preview.practiceCorrectCount': '{c}/{t} correct',
+  'preview.practiceRetryMissed': 'Retry missed ({n})',
 
   // Streaks
   'streak.badge': '{n}x streak',
@@ -451,6 +487,12 @@ const enDict: Record<TranslationKey, string> = {
   'host.autoAdvanceIn': 'Advancing in {n}s…',
   'host.soundOn': 'Sound: On',
   'host.soundOff': 'Sound: Off',
+  'host.selfPacedBadge': 'Self-paced',
+  'host.teamModeBadge': 'Team mode',
+  'host.selfPacedProgress': '{done}/{total} finished',
+  'host.selfPacedStudentDone': 'Done',
+  'host.selfPacedStudentCount': '{a}/{t} answered',
+  'host.finishSelfPaced': 'End session & save report',
 
   // Play
   'play.removed': 'You have been removed from this session.',
@@ -468,9 +510,15 @@ const enDict: Record<TranslationKey, string> = {
   'play.finishedCorrect': '{n} correct',
   'play.joinAnother': 'Join another session',
   'play.questionProgress': 'Question {pos}/{total}',
+  'play.selfPacedDoneTitle': 'All questions complete!',
+  'play.selfPacedDoneDesc': 'You have finished every question. Check the live standings below while others wrap up.',
+  'play.selfPacedWaitingClose': 'Your score is saved automatically.',
 
   // Leaderboard & Podium
   'board.title': 'Top standings',
+  'board.teamsTitle': 'Squad standings',
+  'board.teamAvg': 'Avg {n}',
+  'board.teamMembers': '{n} members',
   'podium.title': 'Final podium',
   'podium.subtitle': 'Top three scorers in this session.',
   'podium.points': '{n} pts',
@@ -492,8 +540,18 @@ const enDict: Record<TranslationKey, string> = {
   'results.colBlank': 'Blank',
   'results.colAccuracy': 'Accuracy',
   'results.noParticipants': 'No participants.',
-  'results.perQuestion': 'Accuracy by question',
+  'results.perQuestion': 'Accuracy & answer distribution',
   'results.correctOf': '{c}/{t} correct',
+  'results.colTeam': 'Squad',
+  'results.clickRowHint': 'Click any student row to view their answers.',
+  'results.breakdownTitle': 'Answer breakdown: {name}',
+  'results.noAnswer': 'Unanswered',
+  'results.yourAnswer': 'Picked',
+  'results.correctAnswer': 'Correct',
+  'results.responseTime': '{s}s',
+  'results.distributionTitle': 'Answer distribution',
+  'results.teamStandings': 'Squad standings',
+  'results.teamAvgLabel': 'Avg score',
 
   // Errors
   'err.not_allowed': 'You do not have permission for this action.',
@@ -568,7 +626,7 @@ export function LanguageToggle({ className = '' }: { className?: string }) {
     <div
       role="group"
       aria-label="Language"
-      className={`inline-flex items-center rounded-lg bg-slate-200/70 p-0.5 ${className}`}
+      className={`inline-flex items-center rounded-lg bg-slate-200/70 p-0.5 dark:bg-slate-800 ${className}`}
     >
       {(['id', 'en'] as const).map((code) => (
         <button
@@ -578,8 +636,8 @@ export function LanguageToggle({ className = '' }: { className?: string }) {
           aria-pressed={lang === code}
           className={`whitespace-nowrap shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold uppercase transition ${
             lang === code
-              ? 'bg-white text-slate-900 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-600 dark:text-white'
+              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
           }`}
         >
           {code}

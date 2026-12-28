@@ -1,9 +1,13 @@
 import { isLocalMode, teacherClient as db } from '../../lib/supabase'
-import type { Question, Quiz } from '../../lib/types'
+import type { Question, Quiz, SessionMode } from '../../lib/types'
 
 export interface CreateSessionOptions {
   shuffleQuestions?: boolean
   shuffleOptions?: boolean
+  mode?: SessionMode
+  teamMode?: boolean
+  teamCount?: number
+  instantTransition?: boolean
 }
 
 export async function getQuiz(id: string): Promise<{ quiz: Quiz; questions: Question[] }> {
@@ -26,6 +30,10 @@ export async function createSession(quizId: string, options?: CreateSessionOptio
         p_quiz_id: quizId,
         p_shuffle_questions: Boolean(options?.shuffleQuestions),
         p_shuffle_options: Boolean(options?.shuffleOptions),
+        p_mode: options?.mode ?? 'live',
+        p_team_mode: Boolean(options?.teamMode),
+        p_team_count: options?.teamCount ?? 2,
+        p_instant_transition: options?.instantTransition !== false,
       }
     : { p_quiz_id: quizId }
   const { data, error } = await db.rpc('create_session', args)

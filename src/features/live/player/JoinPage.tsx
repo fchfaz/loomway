@@ -4,6 +4,7 @@ import { AppHeader, Button, Card, ErrorNote, Input, Page } from '../../../compon
 import { errorText } from '../../../lib/errors'
 import { LanguageToggle, useI18n } from '../../../lib/i18n'
 import { playerClient as db } from '../../../lib/supabase'
+import { ThemeToggle } from '../../../lib/theme'
 
 export function JoinPage() {
   const navigate = useNavigate()
@@ -47,25 +48,26 @@ export function JoinPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F7FB]">
+    <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
       <AppHeader
         action={
-          <Link to="/login" className="text-sm font-medium text-indigo-700 hover:underline whitespace-nowrap shrink-0">
+          <Link to="/login" className="text-sm font-medium text-indigo-700 hover:underline whitespace-nowrap shrink-0 dark:text-indigo-400">
             {t('join.teacherLink')}
           </Link>
         }
       />
       <Page narrow>
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-2">
+          <ThemeToggle />
           <LanguageToggle />
         </div>
         <Card className="space-y-5 p-6">
           <div className="space-y-1 text-center">
-            <h1 className="text-2xl font-bold text-slate-900">{t('join.title')}</h1>
-            <p className="text-sm text-slate-600">{t('join.subtitle')}</p>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('join.title')}</h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{t('join.subtitle')}</p>
           </div>
           <form onSubmit={join} className="space-y-4">
-            <label className="block space-y-1.5 text-sm font-medium text-slate-700">
+            <label className="block space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
               <span>{t('join.pinLabel')}</span>
               <Input
                 name="pin"
@@ -78,7 +80,7 @@ export function JoinPage() {
                 className="py-3 text-center font-mono text-3xl font-semibold tracking-[0.2em]"
               />
             </label>
-            <label className="block space-y-1.5 text-sm font-medium text-slate-700">
+            <label className="block space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
               <span>{t('join.nicknameLabel')}</span>
               <Input
                 name="nickname"

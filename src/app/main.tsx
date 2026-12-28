@@ -13,6 +13,7 @@ import { QuizEditorPage } from '../features/quiz/QuizEditorPage'
 import { ResultsPage } from '../features/results/ResultsPage'
 import { I18nProvider } from '../lib/i18n'
 import { configured } from '../lib/supabase'
+import { ThemeProvider } from '../lib/theme'
 import './index.css'
 
 const router = createBrowserRouter([
@@ -34,10 +35,12 @@ const router = createBrowserRouter([
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <I18nProvider>
-      {configured
-        ? <AuthProvider><RouterProvider router={router} /></AuthProvider>
-        : <Page narrow><ErrorNote message="Konfigurasi belum ada. Salin .env.example menjadi .env.local lalu isi URL dan anon key Supabase." /></Page>}
-    </I18nProvider>
+    <ThemeProvider>
+      <I18nProvider>
+        {configured
+          ? <AuthProvider><RouterProvider router={router} /></AuthProvider>
+          : <Page narrow><ErrorNote message="Konfigurasi belum ada. Salin .env.example menjadi .env.local lalu isi URL dan anon key Supabase." /></Page>}
+      </I18nProvider>
+    </ThemeProvider>
   </StrictMode>,
 )

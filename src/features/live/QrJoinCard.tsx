@@ -36,7 +36,7 @@ export function QrJoinCard({ pin }: { pin: string }) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center sm:flex-row sm:text-left">
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:text-left">
       <div className="flex h-44 w-44 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2">
         {svgMarkup ? (
           <img
@@ -49,17 +49,17 @@ export function QrJoinCard({ pin }: { pin: string }) {
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-slate-600 dark:text-slate-400">
           {t('host.scanPrompt')}{' '}
-          <strong className="font-semibold text-slate-900">{window.location.host}/join</strong>{' '}
+          <strong className="font-semibold text-slate-900 dark:text-slate-100">{window.location.host}/join</strong>{' '}
           {t('host.joinUrlHint')}
         </p>
-        <p className="font-mono text-4xl font-semibold tracking-[0.2em] text-indigo-700 tabular-nums sm:text-5xl">
+        <p className="font-mono text-4xl font-semibold tracking-[0.2em] text-indigo-700 tabular-nums dark:text-indigo-400 sm:text-5xl">
           {pin}
         </p>
         <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">
           <Button variant="outline" onClick={() => void copy()}>
-            {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
+            {copied ? <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> : <Copy className="h-4 w-4" />}
             {copied ? t('nav.copied') : t('nav.copyLink')}
           </Button>
         </div>

@@ -1,6 +1,7 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { calcSpeedScore, computeCurrentStreak, shuffleArray, streakBonus } from '../features/live/scoring'
-import type { QuestionType, Status } from './types'
+import { computeTeamLeaderboard, pickBalancedTeam } from '../features/live/teams'
+import type { QuestionType, SessionMode, Status } from './types'
 
 const DB_KEY = 'loomway_local_db_v1'
 const BC_NAME = 'loomway-realtime'
@@ -55,6 +56,10 @@ interface GameSessionRow {
   is_locked: boolean
   created_at: string
   finished_at: string | null
+  mode?: SessionMode
+  team_mode?: boolean
+  team_count?: number
+  instant_transition?: boolean
 }
 
 interface SessionQuestionRow {
@@ -77,6 +82,7 @@ interface ParticipantRow {
   nickname: string
   joined_at: string
   removed_at: string | null
+  team?: string | null
 }
 
 interface AnswerRow {
@@ -230,12 +236,13 @@ function makeSession(user: LocalUser): Session {
 function standings(db: LocalDb, sessionId: string) {
   const s = db.game_sessions.find((g) => g.id === sessionId)
   if (!s) return []
+  const isSelfPaced = s.mode === 'self_paced'
   const closedQuestions = db.session_questions
     .filter(
       (q) =>
         q.session_id === sessionId &&
         q.opened_at !== null &&
-        !(s.status === 'question' && q.position === s.current_position),
+        (isSelfPaced || !(s.status === 'question' && q.position === s.current_position)),
     )
     .sort((a, b) => a.position - b.position)
   const closedIds = new Set(closedQuestions.map((q) => q.id))
@@ -261,6 +268,7 @@ function standings(db: LocalDb, sessionId: string) {
       return {
         participant_id: p.id,
         nickname: p.nickname,
+        team: p.team ?? null,
         score,
         correct_ms: correctMs,
         correct_count,
@@ -282,6 +290,7 @@ function standings(db: LocalDb, sessionId: string) {
     return {
       participant_id: row.participant_id,
       nickname: row.nickname,
+      team: row.team,
       score: row.score,
       rank,
       correct_count: row.correct_count,
@@ -324,7 +333,7 @@ function openQuestion(db: LocalDb, sessionId: string, position: number): void {
     (item) => item.session_id === sessionId && item.position === position,
   )
   if (!s || !q) return
-  const openMs = Date.now() + 3000
+  const openMs = s.instant_transition === false ? Date.now() + 3000 : Date.now()
   q.opened_at = new Date(openMs).toISOString()
   s.status = 'question'
   s.current_position = position
@@ -502,7 +511,7 @@ class LocalQueryBuilder implements PromiseLike<QueryResult> {
           const p = db.participants.find((item) => item.id === r.participant_id)
           return {
             ...r,
-            participants: { nickname: p?.nickname ?? '-' },
+            participants: { nickname: p?.nickname ?? '-', team: p?.team ?? null },
           }
         })
       rows = this.sortAndLimit(rows)
@@ -519,12 +528,18 @@ class LocalQueryBuilder implements PromiseLike<QueryResult> {
           id: q.id,
           position: q.position,
           prompt: q.prompt,
+          options: q.options,
+          correct_option_id: q.correct_option_id,
           answers: db.answers
             .filter((a) => a.session_question_id === q.id)
             .map((a) => {
               const p = db.participants.find((item) => item.id === a.participant_id)
               return {
+                participant_id: a.participant_id,
+                option_id: a.option_id,
                 is_correct: a.is_correct,
+                response_ms: a.response_ms,
+                score: a.score,
                 participants: { removed_at: p?.removed_at ?? null },
               }
             }),
@@ -728,6 +743,10 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
       if (!pin) return fail('pin_unavailable')
 
       const sessionId = uuid()
+      const mode: SessionMode = args.p_mode === 'self_paced' ? 'self_paced' : 'live'
+      const teamMode = Boolean(args.p_team_mode)
+      const teamCount = Math.min(4, Math.max(2, Number(args.p_team_count) || 2))
+      const instantTransition = args.p_instant_transition === undefined ? true : Boolean(args.p_instant_transition)
       db.game_sessions.push({
         id: sessionId,
         host_id: user.id,
@@ -742,6 +761,10 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
         is_locked: false,
         created_at: nowIso(),
         finished_at: null,
+        mode,
+        team_mode: teamMode,
+        team_count: teamCount,
+        instant_transition: instantTransition,
       })
 
       const orderedQuestions = qs
@@ -794,6 +817,12 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
         return fail('nickname_taken')
       }
 
+      const team = s.team_mode
+        ? pickBalancedTeam(
+            active.map((p) => p.team),
+            s.team_count ?? 2,
+          )
+        : null
       db.participants.push({
         id: uuid(),
         session_id: s.id,
@@ -801,6 +830,7 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
         nickname,
         joined_at: nowIso(),
         removed_at: null,
+        team,
       })
       saveDb(db)
       notifySession(s.id, true)
@@ -822,10 +852,13 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
       if (!isHost && !participant) return fail('removed')
 
       const nowMs = Date.now()
-      const total = db.session_questions.filter((q) => q.session_id === sessionId).length
-      const currentQ = db.session_questions.find(
-        (q) => q.session_id === sessionId && q.position === s.current_position,
-      )
+      const mode: SessionMode = s.mode ?? 'live'
+      const isSelfPaced = mode === 'self_paced'
+      const sessionQuestions = db.session_questions
+        .filter((q) => q.session_id === sessionId)
+        .sort((a, b) => a.position - b.position)
+      const total = sessionQuestions.length
+      const currentQ = sessionQuestions.find((q) => q.position === s.current_position)
 
       const out: Record<string, unknown> = {
         server_now: new Date(nowMs).toISOString(),
@@ -838,9 +871,12 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
         closes_at: s.closes_at,
         version: s.state_version,
         locked: s.is_locked,
+        mode,
+        team_mode: Boolean(s.team_mode),
       }
 
       if (
+        !isSelfPaced &&
         currentQ &&
         (s.status === 'reveal' ||
           (s.status === 'question' && s.opens_at && nowMs >= Date.parse(s.opens_at)))
@@ -859,14 +895,41 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
         .filter((p) => p.session_id === sessionId && p.removed_at === null)
         .sort((a, b) => a.joined_at.localeCompare(b.joined_at))
       const activeIds = new Set(activeParticipants.map((p) => p.id))
+      const sessionQIds = new Set(sessionQuestions.map((q) => q.id))
+
+      const allStandings =
+        s.status === 'reveal' || s.status === 'finished' || (isSelfPaced && s.status === 'question')
+          ? standings(db, sessionId)
+          : null
+
+      let selfPacedDone = false
 
       if (isHost) {
-        out.participants = activeParticipants.map((p) => ({ id: p.id, nickname: p.nickname }))
-        out.answered_count = currentQ
-          ? db.answers.filter(
-              (a) => a.session_question_id === currentQ.id && activeIds.has(a.participant_id),
-            ).length
-          : 0
+        out.participants = activeParticipants.map((p) => {
+          const answeredTotal = db.answers.filter(
+            (a) => a.participant_id === p.id && sessionQIds.has(a.session_question_id),
+          ).length
+          return {
+            id: p.id,
+            nickname: p.nickname,
+            team: p.team ?? null,
+            answered_total: answeredTotal,
+            total_questions: total,
+            finished: total > 0 && answeredTotal >= total,
+          }
+        })
+        out.answered_count = isSelfPaced
+          ? activeParticipants.filter((p) => {
+              const cnt = db.answers.filter(
+                (a) => a.participant_id === p.id && sessionQIds.has(a.session_question_id),
+              ).length
+              return total > 0 && cnt >= total
+            }).length
+          : currentQ
+            ? db.answers.filter(
+                (a) => a.session_question_id === currentQ.id && activeIds.has(a.participant_id),
+              ).length
+            : 0
         if (s.status === 'reveal' && currentQ) {
           const dist: Record<string, number> = {}
           for (const a of db.answers) {
@@ -877,37 +940,77 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
           out.distribution = dist
         }
       } else if (participant) {
-        const answer = currentQ
-          ? db.answers.find(
-              (a) => a.session_question_id === currentQ.id && a.participant_id === participant.id,
-            )
-          : undefined
+        const myAnswers = db.answers.filter(
+          (a) => a.participant_id === participant.id && sessionQIds.has(a.session_question_id),
+        )
+        const answeredQIds = new Set(myAnswers.map((a) => a.session_question_id))
         const me: Record<string, unknown> = {
           nickname: participant.nickname,
-          answer_option_id: answer?.option_id ?? null,
-          is_correct: s.status === 'reveal' ? Boolean(answer?.is_correct) : null,
-          gained: s.status === 'reveal' ? (answer?.score ?? 0) : null,
+          team: participant.team ?? null,
+          answered_total: myAnswers.length,
+          self_paced_done: false,
+          answer_option_id: null,
+          is_correct: null,
+          gained: null,
         }
-        if (s.status === 'reveal' || s.status === 'finished') {
-          const mine = standings(db, sessionId).find((r) => r.participant_id === participant.id)
-          if (mine) {
-            me.score = mine.score
-            me.rank = mine.rank
-            me.correct_count = mine.correct_count
-            me.streak = mine.streak
-            if (s.status === 'reveal' && answer?.is_correct) {
-              me.streak_bonus = streakBonus(mine.streak)
+
+        if (isSelfPaced && s.status === 'question') {
+          const nextQ = sessionQuestions.find((q) => !answeredQIds.has(q.id))
+          if (nextQ) {
+            out.position = nextQ.position
+            out.question = {
+              id: nextQ.id,
+              prompt: nextQ.prompt,
+              type: nextQ.type,
+              options: nextQ.options,
+              points: nextQ.points,
+              correct_option_id: null,
+            }
+          } else {
+            selfPacedDone = true
+            me.self_paced_done = true
+            const mine = allStandings?.find((r) => r.participant_id === participant.id)
+            if (mine) {
+              me.score = mine.score
+              me.rank = mine.rank
+              me.correct_count = mine.correct_count
+              me.streak = mine.streak
+            }
+          }
+        } else {
+          const answer = currentQ
+            ? myAnswers.find((a) => a.session_question_id === currentQ.id)
+            : undefined
+          me.answer_option_id = answer?.option_id ?? null
+          me.is_correct = s.status === 'reveal' ? Boolean(answer?.is_correct) : null
+          me.gained = s.status === 'reveal' ? (answer?.score ?? 0) : null
+          if (s.status === 'reveal' || s.status === 'finished') {
+            const mine = allStandings?.find((r) => r.participant_id === participant.id)
+            if (mine) {
+              me.score = mine.score
+              me.rank = mine.rank
+              me.correct_count = mine.correct_count
+              me.streak = mine.streak
+              if (s.status === 'reveal' && answer?.is_correct) {
+                me.streak_bonus = streakBonus(mine.streak)
+              }
             }
           }
         }
         out.me = me
       }
 
-      if (s.status === 'reveal' || s.status === 'finished') {
-        out.leaderboard = standings(db, sessionId)
+      if (
+        allStandings &&
+        (s.status === 'reveal' || s.status === 'finished' || (isSelfPaced && (isHost || selfPacedDone)))
+      ) {
+        out.leaderboard = allStandings
           .sort((a, b) => a.rank - b.rank || a.nickname.localeCompare(b.nickname))
-          .slice(0, 5)
-          .map(({ nickname, score, rank, streak }) => ({ nickname, score, rank, streak }))
+          .slice(0, isSelfPaced && isHost ? 10 : 5)
+          .map(({ nickname, score, rank, streak, team }) => ({ nickname, score, rank, streak, team }))
+        if (s.team_mode) {
+          out.team_leaderboard = computeTeamLeaderboard(allStandings)
+        }
       }
 
       return { data: out, error: null }
@@ -929,7 +1032,10 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
         return { data: 'already', error: null }
       }
       const nowMs = Date.now()
-      if (
+      const isSelfPaced = s.mode === 'self_paced'
+      if (isSelfPaced) {
+        if (s.status !== 'question') return fail('closed')
+      } else if (
         s.status !== 'question' ||
         s.current_position !== q.position ||
         !s.opens_at ||
@@ -941,17 +1047,23 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
       }
       if (!q.options.some((o) => o.id === optionId)) return fail('invalid_option')
 
-      const elapsedMs = Math.min(Math.floor(nowMs - Date.parse(s.opens_at)), q.time_limit_s * 1000)
+      const baseOpenMs = Date.parse((isSelfPaced ? q.opened_at : s.opens_at) ?? new Date(nowMs).toISOString())
+      const elapsedMs = Math.min(Math.max(0, Math.floor(nowMs - baseOpenMs)), q.time_limit_s * 1000)
       const isCorrect = optionId === q.correct_option_id
       let score = 0
       if (isCorrect) {
-        const priorQuestions = db.session_questions
-          .filter((item) => item.session_id === s.id && item.opened_at !== null && item.position < q.position)
-          .sort((a, b) => a.position - b.position)
-        const priorResults = priorQuestions.map((item) => {
-          const ans = db.answers.find((a) => a.session_question_id === item.id && a.participant_id === p.id)
-          return ans ? ans.is_correct : null
-        })
+        const priorResults = isSelfPaced
+          ? db.answers
+              .filter((a) => a.participant_id === p.id)
+              .sort((a, b) => a.answered_at.localeCompare(b.answered_at))
+              .map((a) => a.is_correct)
+          : db.session_questions
+              .filter((item) => item.session_id === s.id && item.opened_at !== null && item.position < q.position)
+              .sort((a, b) => a.position - b.position)
+              .map((item) => {
+                const ans = db.answers.find((a) => a.session_question_id === item.id && a.participant_id === p.id)
+                return ans ? ans.is_correct : null
+              })
         const nextStreak = computeCurrentStreak([...priorResults, true])
         score = calcSpeedScore(q.points, elapsedMs, q.time_limit_s) + streakBonus(nextStreak)
       }
@@ -983,7 +1095,19 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
         if (!db.participants.some((p) => p.session_id === sessionId && p.removed_at === null)) {
           return fail('no_participants')
         }
-        openQuestion(db, sessionId, 1)
+        if (s.mode === 'self_paced') {
+          const now = nowIso()
+          for (const q of db.session_questions) {
+            if (q.session_id === sessionId) q.opened_at = now
+          }
+          s.status = 'question'
+          s.current_position = 1
+          s.opens_at = now
+          s.closes_at = null
+          s.state_version += 1
+        } else {
+          openQuestion(db, sessionId, 1)
+        }
       } else if (action === 'close' && s.status === 'question') {
         s.status = 'reveal'
         s.state_version += 1
