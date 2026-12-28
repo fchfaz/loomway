@@ -14,8 +14,16 @@ export function JoinPage() {
     const form = new FormData(event.currentTarget)
     setBusy(true); setError(null)
     try {
-      const { data: auth } = await db.auth.getSession()
-      if (!auth.session) {
+      let { data: { session } } = await db.auth.getSession()
+      if (session) {
+        // Sesi lama dari project Supabase lain (atau sebelum database direset) harus dibuang.
+        const { error } = await db.auth.getUser()
+        if (error && [401, 403, 404].includes(error.status ?? 0)) {
+          await db.auth.signOut({ scope: 'local' })
+          session = null
+        }
+      }
+      if (!session) {
         const { error } = await db.auth.signInAnonymously()
         if (error) throw error
       }
