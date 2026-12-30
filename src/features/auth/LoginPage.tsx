@@ -18,7 +18,8 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  if (session && !session.user.is_anonymous) return <Navigate to={from} replace />
+  const [seedingDemo, setSeedingDemo] = useState(false)
+  if (session && !session.user.is_anonymous && !seedingDemo) return <Navigate to={from} replace />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,7 +41,7 @@ export function LoginPage() {
   }
 
   async function tryDemoTeacher() {
-    setBusy(true); setError(null); setInfo(null)
+    setBusy(true); setSeedingDemo(true); setError(null); setInfo(null)
     const demoEmail = 'demo@loomway.local'
     const demoPass = 'loomway-demo-2026'
     const signInRes = await teacherClient.auth.signInWithPassword({ email: demoEmail, password: demoPass })
@@ -54,6 +55,7 @@ export function LoginPage() {
       authError = signUpRes.error
     }
     if (authError) {
+      setSeedingDemo(false)
       setBusy(false)
       setError(errorText(authError, lang))
       return
@@ -66,6 +68,7 @@ export function LoginPage() {
     } catch {
       // ignore seed failures; teacher can still import templates from dashboard
     }
+    setSeedingDemo(false)
     setBusy(false)
   }
 

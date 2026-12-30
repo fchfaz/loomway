@@ -130,7 +130,7 @@ export function AppHeader({
           {showTeacherNav && (
             <Link
               to="/"
-              className={`relative whitespace-nowrap shrink-0 py-1 transition hover:text-teal-700 dark:hover:text-teal-300 ${
+              className={`relative whitespace-nowrap shrink-0 py-1.5 transition hover:text-teal-700 dark:hover:text-teal-300 ${
                 pathname === '/'
                   ? 'text-teal-700 dark:text-teal-300'
                   : 'text-slate-600 dark:text-slate-400'
@@ -138,13 +138,13 @@ export function AppHeader({
             >
               {t('nav.dashboard')}
               {pathname === '/' && (
-                <span className="absolute inset-x-0 -bottom-[15px] h-0.5 rounded-full bg-teal-600 dark:bg-teal-400" aria-hidden="true" />
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-teal-600 dark:bg-teal-400" aria-hidden="true" />
               )}
             </Link>
           )}
           <Link
             to="/join"
-            className={`relative whitespace-nowrap shrink-0 py-1 transition hover:text-teal-700 dark:hover:text-teal-300 ${
+            className={`relative whitespace-nowrap shrink-0 py-1.5 transition hover:text-teal-700 dark:hover:text-teal-300 ${
               pathname === '/join'
                 ? 'text-teal-700 dark:text-teal-300'
                 : 'text-slate-600 dark:text-slate-400'
@@ -152,7 +152,7 @@ export function AppHeader({
           >
             {t('nav.join')}
             {pathname === '/join' && (
-              <span className="absolute inset-x-0 -bottom-[15px] h-0.5 rounded-full bg-teal-600 dark:bg-teal-400" aria-hidden="true" />
+              <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-teal-600 dark:bg-teal-400" aria-hidden="true" />
             )}
           </Link>
         </nav>

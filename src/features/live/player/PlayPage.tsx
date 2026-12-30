@@ -43,6 +43,7 @@ export function PlayPage() {
   const [reviewFilter, setReviewFilter] = useState<'all' | 'missed'>('all')
   const [lastReaction, setLastReaction] = useState<string | null>(null)
   const lastReactionAtRef = useRef(0)
+  const reactionClearTimerRef = useRef<number | null>(null)
 
   // Power-ups state (1 each per session when enabled and not test mode)
   const [used5050, setUsed5050] = useState(false)
@@ -51,9 +52,27 @@ export function PlayPage() {
   const [doubleArmed, setDoubleArmed] = useState(false)
   const [eliminatedMap, setEliminatedMap] = useState<Record<string, Set<string>>>({})
 
+  useEffect(() => {
+    setUsed5050(false)
+    setBusy5050(false)
+    setUsedDouble(false)
+    setDoubleArmed(false)
+    setEliminatedMap({})
+    setReviewFilter('all')
+    setLastReaction(null)
+  }, [sessionId])
+
+  useEffect(() => () => {
+    if (reactionClearTimerRef.current !== null) {
+      window.clearTimeout(reactionClearTimerRef.current)
+      reactionClearTimerRef.current = null
+    }
+  }, [])
+
   const s = snapshot?.state
-  const opening = useCountdown(snapshot, s?.opens_at)
-  const left = useCountdown(snapshot, s?.closes_at)
+  const countdownActive = s?.status === 'question' && s.mode !== 'self_paced' && s.mode !== 'test' && s.question?.type !== 'slide'
+  const opening = useCountdown(snapshot, countdownActive ? s?.opens_at : null)
+  const left = useCountdown(snapshot, countdownActive ? s?.closes_at : null)
 
   useEffect(() => {
     if (s?.me?.used_5050) setUsed5050(true)
@@ -131,7 +150,13 @@ export function PlayPage() {
     lastReactionAtRef.current = now
     setLastReaction(emoji)
     sendReaction(emoji, s?.me?.nickname ?? '')
-    window.setTimeout(() => setLastReaction((cur) => (cur === emoji ? null : cur)), 1400)
+    if (reactionClearTimerRef.current !== null) {
+      window.clearTimeout(reactionClearTimerRef.current)
+    }
+    reactionClearTimerRef.current = window.setTimeout(() => {
+      reactionClearTimerRef.current = null
+      setLastReaction((cur) => (cur === emoji ? null : cur))
+    }, 1400)
   }
 
   if (removed) {

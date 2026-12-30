@@ -51,10 +51,10 @@ export function QrJoinCard({ pin }: { pin: string }) {
       <div className="min-w-0 flex-1 space-y-2.5">
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           {t('host.scanPrompt')}{' '}
-          <strong className="font-bold text-slate-900 dark:text-slate-100">{window.location.host}/join</strong>{' '}
+          <strong className="break-all font-bold text-slate-900 dark:text-slate-100">{window.location.host}/join</strong>{' '}
           {t('host.joinUrlHint')}
         </p>
-        <p className="font-mono text-4xl font-bold tracking-[0.2em] text-teal-700 tabular-nums dark:text-teal-300 sm:text-5xl">
+        <p className="font-mono text-4xl font-bold tracking-[0.18em] text-teal-700 tabular-nums dark:text-teal-300 sm:text-5xl">
           {pin}
         </p>
         <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">

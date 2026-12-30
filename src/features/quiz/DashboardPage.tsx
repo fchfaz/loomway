@@ -1,5 +1,5 @@
 import { BookOpen, Copy, Download, LayoutGrid, Play, Plus, Printer, Search, Sparkles, Tag, Trash2, Upload, Users, X } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import emptyStudioImg from '../../assets/images/empty_quiz_studio_1798612202194.jpg'
 import { ActionMenu, AppHeader, Button, buttonClass, Card, ClassroomBackdrop, ConfirmDialog, ErrorNote, Input, Loading, Page, Select, SuccessNote } from '../../components/ui'
@@ -157,33 +157,48 @@ export function DashboardPage() {
 
   const normalizedQuery = searchQuery.trim().toLowerCase()
 
-  const enrichedQuizzes = (quizzes ?? []).map((quiz) => ({
-    quiz,
-    meta: parseQuizMeta(quiz.title, quiz.description),
-  }))
+  const enrichedQuizzes = useMemo(
+    () => (quizzes ?? []).map((quiz) => ({
+      quiz,
+      meta: parseQuizMeta(quiz.title, quiz.description),
+    })),
+    [quizzes],
+  )
 
-  const filteredQuizzes = enrichedQuizzes.filter(({ quiz, meta }) => {
-    if (quizLevelFilter !== 'ALL' && meta.level !== quizLevelFilter) return false
-    if (quizCategoryFilter !== 'ALL' && meta.category !== quizCategoryFilter) return false
-    if (normalizedQuery) {
-      const hay = `${quiz.title} ${meta.cleanDescription} ${meta.level ?? ''} ${meta.category ?? ''}`.toLowerCase()
-      if (!hay.includes(normalizedQuery)) return false
-    }
-    return true
-  })
+  const filteredQuizzes = useMemo(
+    () => enrichedQuizzes.filter(({ quiz, meta }) => {
+      if (quizLevelFilter !== 'ALL' && meta.level !== quizLevelFilter) return false
+      if (quizCategoryFilter !== 'ALL' && meta.category !== quizCategoryFilter) return false
+      if (normalizedQuery) {
+        const hay = `${quiz.title} ${meta.cleanDescription} ${meta.level ?? ''} ${meta.category ?? ''}`.toLowerCase()
+        if (!hay.includes(normalizedQuery)) return false
+      }
+      return true
+    }),
+    [enrichedQuizzes, quizLevelFilter, quizCategoryFilter, normalizedQuery],
+  )
   const quizFilterActive = quizLevelFilter !== 'ALL' || quizCategoryFilter !== 'ALL' || normalizedQuery.length > 0
 
-  const availableTemplateLevels = LEVEL_TAGS.filter((lvl) => QUIZ_TEMPLATES.some((tpl) => tpl.level === lvl))
-  const availableTemplateCategories = CATEGORY_TAGS.filter((cat) => QUIZ_TEMPLATES.some((tpl) => tpl.category === cat))
-  const visibleTemplates = QUIZ_TEMPLATES.filter((tpl) => {
-    if (templateLevelFilter !== 'ALL' && tpl.level !== templateLevelFilter) return false
-    if (templateCategoryFilter !== 'ALL' && tpl.category !== templateCategoryFilter) return false
-    if (normalizedQuery) {
-      const hay = `${tpl.title} ${tpl.description} ${tpl.level} ${tpl.category}`.toLowerCase()
-      if (!hay.includes(normalizedQuery)) return false
-    }
-    return true
-  })
+  const availableTemplateLevels = useMemo(
+    () => LEVEL_TAGS.filter((lvl) => QUIZ_TEMPLATES.some((tpl) => tpl.level === lvl)),
+    [],
+  )
+  const availableTemplateCategories = useMemo(
+    () => CATEGORY_TAGS.filter((cat) => QUIZ_TEMPLATES.some((tpl) => tpl.category === cat)),
+    [],
+  )
+  const visibleTemplates = useMemo(
+    () => QUIZ_TEMPLATES.filter((tpl) => {
+      if (templateLevelFilter !== 'ALL' && tpl.level !== templateLevelFilter) return false
+      if (templateCategoryFilter !== 'ALL' && tpl.category !== templateCategoryFilter) return false
+      if (normalizedQuery) {
+        const hay = `${tpl.title} ${tpl.description} ${tpl.level} ${tpl.category}`.toLowerCase()
+        if (!hay.includes(normalizedQuery)) return false
+      }
+      return true
+    }),
+    [templateLevelFilter, templateCategoryFilter, normalizedQuery],
+  )
   const templateFilterActive = templateLevelFilter !== 'ALL' || templateCategoryFilter !== 'ALL' || normalizedQuery.length > 0
 
   return (
@@ -225,35 +240,35 @@ export function DashboardPage() {
         <SuccessNote message={notice} />
 
         <div className="animate-card-pop loomway-surface grid grid-cols-3 divide-x divide-[#DAE7E4] overflow-hidden rounded-2xl border dark:divide-[#223B40]">
-          <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+          <div className="flex items-center gap-3 px-2.5 py-3.5 sm:px-5 sm:py-4">
             <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300 sm:inline-flex">
               <LayoutGrid className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{t('dash.metricQuizzes')}</p>
-              <p className="mt-0.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
+              <p className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:text-xs">{t('dash.metricQuizzes')}</p>
+              <p className="mt-0.5 font-mono text-xl font-bold text-slate-900 tabular-nums dark:text-slate-100 sm:text-2xl">
                 {quizzes ? quizzes.length : '—'}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+          <div className="flex items-center gap-3 px-2.5 py-3.5 sm:px-5 sm:py-4">
             <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 sm:inline-flex">
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{t('dash.metricTemplates')}</p>
-              <p className="mt-0.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
+              <p className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:text-xs">{t('dash.metricTemplates')}</p>
+              <p className="mt-0.5 font-mono text-xl font-bold text-slate-900 tabular-nums dark:text-slate-100 sm:text-2xl">
                 {QUIZ_TEMPLATES.length}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+          <div className="flex items-center gap-3 px-2.5 py-3.5 sm:px-5 sm:py-4">
             <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300 sm:inline-flex">
               <Users className="h-5 w-5" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{t('dash.metricSessions')}</p>
-              <p className="mt-0.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
+              <p className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400 sm:text-xs">{t('dash.metricSessions')}</p>
+              <p className="mt-0.5 font-mono text-xl font-bold text-slate-900 tabular-nums dark:text-slate-100 sm:text-2xl">
                 {sessions.length}
               </p>
             </div>
@@ -398,14 +413,13 @@ export function DashboardPage() {
                 ].filter(Boolean)
 
                 return (
-                  <Card
+                  <div
                     key={quiz.id}
-                    className="loomway-card-interactive animate-card-pop flex flex-col justify-between space-y-4"
+                    style={{ animationDelay: `${Math.min(idx, 6) * 45}ms` }}
+                    className="animate-card-pop"
                   >
-                    <div
-                      className="space-y-1.5"
-                      style={{ animationDelay: `${Math.min(idx, 6) * 45}ms` }}
-                    >
+                  <Card className="loomway-card-interactive flex h-full flex-col justify-between space-y-4">
+                    <div className="space-y-1.5">
                       {metaParts.length > 0 && (
                         <p className={`text-xs font-bold tracking-wide ${TEMPLATE_ACCENTS[idx % TEMPLATE_ACCENTS.length]}`}>
                           {metaParts.join(' · ')}
@@ -498,6 +512,7 @@ export function DashboardPage() {
                       />
                     </div>
                   </Card>
+                  </div>
                 )
               })}
             </div>
@@ -558,7 +573,12 @@ export function DashboardPage() {
                 const expanded = previewId === template.id
                 const busy = importingId === template.id
                 return (
-                  <Card key={template.id} className="loomway-card-interactive animate-card-pop flex flex-col justify-between space-y-4">
+                  <div
+                    key={template.id}
+                    style={{ animationDelay: `${Math.min(idx, 6) * 45}ms` }}
+                    className="animate-card-pop"
+                  >
+                  <Card className="loomway-card-interactive flex h-full flex-col justify-between space-y-4">
                     <div className="space-y-1.5">
                       <p className={`text-xs font-bold tracking-wide tabular-nums ${TEMPLATE_ACCENTS[idx % TEMPLATE_ACCENTS.length]}`}>
                         {formatLevelLabel(template.level)} · {template.category} · {t('dash.questionsCount', { n: template.questions.length })}
@@ -592,6 +612,7 @@ export function DashboardPage() {
                       </Button>
                     </div>
                   </Card>
+                  </div>
                 )
               })}
             </div>

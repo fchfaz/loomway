@@ -1,22 +1,23 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom'
-import { ErrorNote, Page } from '../components/ui'
+import { ErrorNote, Loading, Page } from '../components/ui'
 import { AuthProvider, ProtectedRoute } from '../features/auth/AuthProvider'
-import { LoginPage } from '../features/auth/LoginPage'
-import { HostPage } from '../features/live/host/HostPage'
-import { JoinPage } from '../features/live/player/JoinPage'
-import { PlayPage } from '../features/live/player/PlayPage'
-import { DashboardPage } from '../features/quiz/DashboardPage'
-import { PreviewPage } from '../features/quiz/PreviewPage'
-import { PrintableQuizPage } from '../features/quiz/PrintableQuizPage'
-import { QuizEditorPage } from '../features/quiz/QuizEditorPage'
-import { ResultsPage } from '../features/results/ResultsPage'
 import { AccessibilityProvider } from '../lib/accessibility'
 import { I18nProvider } from '../lib/i18n'
 import { configured } from '../lib/supabase'
 import { ThemeProvider } from '../lib/theme'
 import './index.css'
+
+const LoginPage = lazy(() => import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
+const JoinPage = lazy(() => import('../features/live/player/JoinPage').then((m) => ({ default: m.JoinPage })))
+const PlayPage = lazy(() => import('../features/live/player/PlayPage').then((m) => ({ default: m.PlayPage })))
+const DashboardPage = lazy(() => import('../features/quiz/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const QuizEditorPage = lazy(() => import('../features/quiz/QuizEditorPage').then((m) => ({ default: m.QuizEditorPage })))
+const PreviewPage = lazy(() => import('../features/quiz/PreviewPage').then((m) => ({ default: m.PreviewPage })))
+const PrintableQuizPage = lazy(() => import('../features/quiz/PrintableQuizPage').then((m) => ({ default: m.PrintableQuizPage })))
+const HostPage = lazy(() => import('../features/live/host/HostPage').then((m) => ({ default: m.HostPage })))
+const ResultsPage = lazy(() => import('../features/results/ResultsPage').then((m) => ({ default: m.ResultsPage })))
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -42,7 +43,13 @@ createRoot(document.getElementById('root')!).render(
       <AccessibilityProvider>
         <I18nProvider>
           {configured
-            ? <AuthProvider><RouterProvider router={router} /></AuthProvider>
+            ? (
+              <AuthProvider>
+                <Suspense fallback={<Page narrow><Loading /></Page>}>
+                  <RouterProvider router={router} />
+                </Suspense>
+              </AuthProvider>
+            )
             : <Page narrow><ErrorNote message="Konfigurasi belum ada. Salin .env.example menjadi .env.local lalu isi URL dan anon key Supabase." /></Page>}
         </I18nProvider>
       </AccessibilityProvider>

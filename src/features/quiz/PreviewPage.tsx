@@ -201,7 +201,7 @@ export function PreviewPage() {
         }
         if (getSavedSoundEnabled()) playCue('reveal')
       }
-    }, 100)
+    }, 200)
     return () => window.clearInterval(timer)
   }, [mode, stage, activeQuestion, answered, startedAt])
 
@@ -389,7 +389,7 @@ export function PreviewPage() {
               </div>
             </div>
             {isSafeImageUrl(slideQ.image_url) && (
-              <img src={slideQ.image_url!} alt="" className="mx-auto max-h-60 rounded-xl object-contain" />
+              <img src={slideQ.image_url!} alt="" referrerPolicy="no-referrer" className="mx-auto max-h-60 rounded-xl object-contain" />
             )}
             <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">{slideQ.prompt}</h1>
             {slideQ.answer_options.length > 0 && (
@@ -503,7 +503,7 @@ export function PreviewPage() {
             )}
 
             {isSafeImageUrl(activeQuestion.image_url) && (
-              <img src={activeQuestion.image_url!} alt="" className="mx-auto max-h-56 rounded-xl object-contain" />
+              <img src={activeQuestion.image_url!} alt="" referrerPolicy="no-referrer" className="mx-auto max-h-56 rounded-xl object-contain" />
             )}
 
             <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">{activeQuestion.prompt}</h1>

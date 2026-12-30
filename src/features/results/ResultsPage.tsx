@@ -10,7 +10,7 @@ import {
   Printer,
   XCircle,
 } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AppHeader, Button, Card, ClassroomBackdrop, ErrorNote, Loading, Page } from '../../components/ui'
 import { errorText } from '../../lib/errors'
@@ -124,22 +124,26 @@ export function ResultsPage() {
     setGradingKey(null)
   }
 
-  const isQuestionGraded = (q: QuestionRow) =>
-    !q.type ||
-    isGradedType(q.type) ||
-    (q.type === 'open_ended' && q.answers.some((a) => a.manually_graded))
+  const isQuestionGraded = useCallback(
+    (q: QuestionRow) =>
+      !q.type ||
+      isGradedType(q.type) ||
+      (q.type === 'open_ended' && q.answers.some((a) => a.manually_graded)),
+    [],
+  )
 
-  const gradedQuestions = report
-    ? report.questions.filter(isQuestionGraded)
-    : []
+  const gradedQuestions = useMemo(
+    () => (report ? report.questions.filter(isQuestionGraded) : []),
+    [report, isQuestionGraded],
+  )
 
   function exportCsv() {
     if (!report) return
-    const hasTeams = report.results.some((r) => r.participants.team)
+    const hasTeamsInReport = report.results.some((r) => r.participants.team)
     const headers = [
       t('results.colRank'),
       t('results.colName'),
-      ...(hasTeams ? [t('results.colTeam')] : []),
+      ...(hasTeamsInReport ? [t('results.colTeam')] : []),
       t('results.colScore'),
       t('results.colCorrect'),
       t('results.colWrong'),
@@ -149,7 +153,7 @@ export function ResultsPage() {
     const rows = report.results.map((r) => [
       r.rank,
       r.participants.nickname,
-      ...(hasTeams ? [formatTeamName(r.participants.team, lang)] : []),
+      ...(hasTeamsInReport ? [formatTeamName(r.participants.team, lang)] : []),
       r.score,
       r.correct_count,
       r.incorrect_count,
@@ -159,44 +163,69 @@ export function ResultsPage() {
     downloadCsv(`${sanitizeFilename(report.title)}-results.csv`, headers, rows)
   }
 
-  const avgScore = report && report.results.length > 0
-    ? Math.round(report.results.reduce((s, r) => s + r.score, 0) / report.results.length)
-    : 0
-  const avgAccuracy = report && report.results.length > 0
-    ? Math.round(
-        report.results.reduce((s, r) => s + accuracy(r.correct_count, gradedQuestions.length), 0) /
-          report.results.length,
-      )
-    : 0
-  const hasTeams = Boolean(report?.results.some((r) => r.participants.team))
-  const teamStandings = report && hasTeams
-    ? computeTeamLeaderboard(
-        report.results.map((r) => ({
-          nickname: r.participants.nickname,
-          score: r.score,
-          rank: r.rank,
-          team: r.participants.team ?? null,
-        })),
-      )
-    : []
-  const hasDetailedBreakdown = Boolean(
-    report?.questions.some((q) => q.answers.some((a) => a.participant_id)),
+  const avgScore = useMemo(
+    () => (report && report.results.length > 0
+      ? Math.round(report.results.reduce((s, r) => s + r.score, 0) / report.results.length)
+      : 0),
+    [report],
+  )
+  const avgAccuracy = useMemo(
+    () => (report && report.results.length > 0
+      ? Math.round(
+          report.results.reduce((s, r) => s + accuracy(r.correct_count, gradedQuestions.length), 0) /
+            report.results.length,
+        )
+      : 0),
+    [report, gradedQuestions.length],
+  )
+  const hasTeams = useMemo(
+    () => Boolean(report?.results.some((r) => r.participants.team)),
+    [report],
+  )
+  const teamStandings = useMemo(
+    () => (report && hasTeams
+      ? computeTeamLeaderboard(
+          report.results.map((r) => ({
+            nickname: r.participants.nickname,
+            score: r.score,
+            rank: r.rank,
+            team: r.participants.team ?? null,
+          })),
+        )
+      : []),
+    [report, hasTeams],
+  )
+  const hasDetailedBreakdown = useMemo(
+    () => Boolean(report?.questions.some((q) => q.answers.some((a) => a.participant_id))),
+    [report],
   )
 
-  const hardestQuestions = report && report.results.length > 0
-    ? gradedQuestions
-        .map((q) => {
-          const active = q.answers.filter((a) => !a.participants.removed_at)
-          const correct = active.filter((a) => a.is_correct).length
-          return { q, pct: accuracy(correct, report.results.length) }
-        })
-        .filter((x) => x.pct < 60)
-        .sort((a, b) => a.pct - b.pct)
-        .slice(0, 3)
-    : []
+  const hardestQuestions = useMemo(
+    () => (report && report.results.length > 0
+      ? gradedQuestions
+          .map((q) => {
+            const active = q.answers.filter((a) => !a.participants.removed_at)
+            const correct = active.filter((a) => a.is_correct).length
+            return { q, pct: accuracy(correct, report.results.length) }
+          })
+          .filter((x) => x.pct < 60)
+          .sort((a, b) => a.pct - b.pct)
+          .slice(0, 3)
+      : []),
+    [report, gradedQuestions],
+  )
 
-  const participantName = (pid?: string) =>
-    report?.results.find((r) => r.participant_id === pid)?.participants.nickname ?? '—'
+  const participantNameMap = useMemo(() => {
+    const map = new Map<string, string>()
+    if (report) {
+      for (const r of report.results) {
+        map.set(r.participant_id, r.participants.nickname)
+      }
+    }
+    return map
+  }, [report])
+
+  const participantName = (pid?: string) => (pid ? participantNameMap.get(pid) ?? '—' : '—')
 
   return (
     <div className="relative min-h-screen overflow-x-clip">
@@ -295,13 +324,14 @@ export function ResultsPage() {
 
             {teamStandings.length > 0 && <TeamLeaderboard rows={teamStandings} />}
 
-            <Card className="space-y-3 overflow-x-auto">
+            <Card className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t('results.tableTitle')}</h2>
                 {hasDetailedBreakdown && report.results.length > 0 && (
                   <p className="text-xs text-slate-500 print:hidden dark:text-slate-400">{t('results.clickRowHint')}</p>
                 )}
               </div>
+              <div className="overflow-x-auto">
               <table className="w-full min-w-[540px] text-sm tabular-nums">
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">
@@ -324,8 +354,17 @@ export function ResultsPage() {
                     return (
                       <Fragment key={r.participant_id}>
                         <tr
+                          tabIndex={hasDetailedBreakdown ? 0 : undefined}
+                          aria-expanded={hasDetailedBreakdown ? isOpen : undefined}
                           onClick={() => hasDetailedBreakdown && setExpandedId(isOpen ? null : r.participant_id)}
-                          className={`transition ${
+                          onKeyDown={(e) => {
+                            if (!hasDetailedBreakdown) return
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              setExpandedId(isOpen ? null : r.participant_id)
+                            }
+                          }}
+                          className={`transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-600 ${
                             hasDetailedBreakdown ? 'cursor-pointer hover:bg-teal-50/50 dark:hover:bg-[#172C30]' : 'hover:bg-teal-50/40 dark:hover:bg-[#172C30]'
                           } ${isOpen ? 'bg-teal-50/70 dark:bg-teal-950/35' : ''}`}
                         >
@@ -463,6 +502,7 @@ export function ResultsPage() {
                   })}
                 </tbody>
               </table>
+              </div>
               {report.results.length === 0 && (
                 <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{t('results.noParticipants')}</p>
               )}

@@ -63,7 +63,7 @@ export function OptionGrid({
             } ${interactive ? 'tactile-tile-interactive cursor-pointer' : 'cursor-default'} ${
               isSelected ? 'ring-4 ring-slate-900/90 ring-offset-2 ring-offset-[#F3F7F6] dark:ring-white dark:ring-offset-[#0B1618]' : ''
             } ${isCorrect ? 'ring-4 ring-emerald-300' : ''} ${
-              isEliminated ? 'scale-[0.97] opacity-25 line-through grayscale' : isDimmed ? 'opacity-40 saturate-50' : 'opacity-100'
+              isEliminated ? 'scale-[0.97] opacity-30 grayscale' : isDimmed ? 'opacity-40 saturate-50' : 'opacity-100'
             }`}
           >
             {count !== null && (
@@ -74,7 +74,7 @@ export function OptionGrid({
               />
             )}
             <div className="relative z-10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5">
+              <div className="flex min-w-0 items-center gap-3.5">
                 <span
                   aria-hidden="true"
                   className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/22 text-base font-bold shadow-xs ${
@@ -89,7 +89,7 @@ export function OptionGrid({
                     style.glyph
                   )}
                 </span>
-                <span className="text-base font-bold leading-snug sm:text-lg">{o.text}</span>
+                <span className={`min-w-0 text-base font-bold leading-snug break-words sm:text-lg ${isEliminated ? 'line-through' : ''}`}>{o.text}</span>
               </div>
               {count !== null && (
                 <span className="shrink-0 font-mono text-sm font-bold tabular-nums">

@@ -165,42 +165,48 @@ export function FlashcardsView({ questions }: { questions: Question[] }) {
       >
         <div className={`flashcard-inner ${flipped ? 'is-flipped' : ''}`}>
           {/* Front Face */}
-          <div className="flashcard-face loomway-surface absolute inset-0 flex min-h-[300px] flex-col items-center justify-center rounded-3xl border-2 border-[#C9DBD7] p-8 text-center dark:border-[#2C4B51]">
-            <div className="absolute right-4 top-4" onClick={(e) => e.stopPropagation()}>
-              <ReadAloudButton text={current.prompt} compact />
+          <div className="flashcard-face loomway-surface flex min-h-[300px] flex-col rounded-3xl border-2 border-[#C9DBD7] p-6 text-center dark:border-[#2C4B51] sm:p-8">
+            <div className="flex items-center justify-between gap-2">
+              <span className="w-9 shrink-0" aria-hidden="true" />
+              <p className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+                {t('flash.front')}
+              </p>
+              <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                <ReadAloudButton text={current.prompt} compact />
+              </div>
             </div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
-              {t('flash.front')}
-            </p>
-            <div className="space-y-4">
+            <div className="flex flex-1 flex-col items-center justify-center space-y-4 py-6">
               {isSafeImageUrl(current.image_url) && (
                 <img
                   src={current.image_url!}
                   alt=""
                   referrerPolicy="no-referrer"
-                  className="mx-auto max-h-36 rounded-xl object-contain"
+                  className="mx-auto max-h-40 rounded-xl object-contain"
                 />
               )}
-              <p className="text-2xl font-bold leading-snug text-slate-900 dark:text-slate-100 sm:text-3xl">{current.prompt}</p>
+              <p className="text-2xl font-bold leading-snug text-slate-900 break-words dark:text-slate-100 sm:text-3xl">{current.prompt}</p>
             </div>
-            <p className="absolute bottom-3.5 text-[11px] font-medium text-slate-400">{t('flash.hint')}</p>
+            <p className="mt-auto pt-2 text-[11px] font-medium text-slate-400">{t('flash.hint')}</p>
           </div>
 
           {/* Back Face */}
-          <div className="flashcard-face flashcard-back absolute inset-0 flex min-h-[300px] flex-col items-center justify-center rounded-3xl border-2 border-teal-400/70 bg-gradient-to-br from-teal-50 to-emerald-50/80 p-8 text-center shadow-md dark:border-teal-500/60 dark:from-[#123035] dark:to-[#102926]">
-            <div className="absolute right-4 top-4" onClick={(e) => e.stopPropagation()}>
-              <ReadAloudButton text={backText} compact />
+          <div className="flashcard-face flashcard-back flex min-h-[300px] flex-col rounded-3xl border-2 border-teal-400/70 bg-gradient-to-br from-teal-50 to-emerald-50/80 p-6 text-center shadow-md dark:border-teal-500/60 dark:from-[#123035] dark:to-[#102926] sm:p-8">
+            <div className="flex items-center justify-between gap-2">
+              <span className="w-9 shrink-0" aria-hidden="true" />
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                {t('flash.back')}
+              </p>
+              <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                <ReadAloudButton text={backText} compact />
+              </div>
             </div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              {t('flash.back')}
-            </p>
-            <div className="space-y-3">
-              <p className="text-2xl font-bold leading-snug text-teal-900 dark:text-teal-100 sm:text-3xl">{backText}</p>
+            <div className="flex flex-1 flex-col items-center justify-center space-y-3 py-6">
+              <p className="text-2xl font-bold leading-snug text-teal-900 break-words dark:text-teal-100 sm:text-3xl">{backText}</p>
               {current.explanation && current.type !== 'slide' && (
-                <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-700 dark:text-slate-300">{current.explanation}</p>
+                <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-700 break-words dark:text-slate-300">{current.explanation}</p>
               )}
             </div>
-            <p className="absolute bottom-3.5 text-[11px] font-medium text-teal-700/70 dark:text-teal-300/70">{t('flash.hint')}</p>
+            <p className="mt-auto pt-2 text-[11px] font-medium text-teal-700/70 dark:text-teal-300/70">{t('flash.hint')}</p>
           </div>
         </div>
       </div>

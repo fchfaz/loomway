@@ -72,9 +72,21 @@ export function HostPage() {
   const lastTickSecRef = useRef<number | null>(null)
   const advancingQuestionIdRef = useRef<string | null>(null)
 
+  useEffect(() => {
+    prevStatusRef.current = null
+    prevQuestionOpenedRef.current = null
+    lastTickSecRef.current = null
+    advancingQuestionIdRef.current = null
+    setShowJoinQr(false)
+    setConfirmEnd(false)
+    setRemoveTarget(null)
+  }, [sessionId])
+
   const s = snapshot?.state
-  const opening = useCountdown(snapshot, s?.opens_at)
-  const left = useCountdown(snapshot, s?.closes_at)
+  const isSelfPaced = s?.mode === 'self_paced' || s?.mode === 'test'
+  const countdownActive = s?.status === 'question' && !isSelfPaced && s.question?.type !== 'slide'
+  const opening = useCountdown(snapshot, countdownActive ? s?.opens_at : null)
+  const left = useCountdown(snapshot, countdownActive ? s?.closes_at : null)
 
   const call = useCallback(async (fn: string, args: Record<string, unknown>) => {
     setBusy(true); setActionError(null)
@@ -145,15 +157,15 @@ export function HostPage() {
   }, [soundEnabled, s?.status, s?.question?.type, opening, left])
 
   const status = s?.status
-  const isSelfPaced = s?.mode === 'self_paced' || s?.mode === 'test'
   const isTestMode = s?.mode === 'test'
   const currentType = s?.question?.type
+  const isTimeUp = left === 0
 
   useEffect(() => {
-    if (isSelfPaced || currentType === 'slide' || status !== 'question' || left === null || left > 0) return
+    if (isSelfPaced || currentType === 'slide' || status !== 'question' || !isTimeUp) return
     const timer = window.setTimeout(() => void advance('close'), 1100)
     return () => window.clearTimeout(timer)
-  }, [isSelfPaced, currentType, status, left === 0, advance]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isSelfPaced, currentType, status, isTimeUp, advance])
 
   const peopleCount = s?.participants?.length ?? 0
   const answeredCount = s?.answered_count ?? 0
@@ -659,7 +671,7 @@ export function HostPage() {
         <div
           aria-label={t('host.liveReactionsAria')}
           aria-live="polite"
-          className="pointer-events-none fixed right-5 bottom-5 z-40 flex flex-col items-end gap-2"
+          className="pointer-events-none fixed right-4 bottom-20 z-40 flex flex-col items-end gap-2 sm:right-5 sm:bottom-5"
         >
           {reactions.map((r) => (
             <div
