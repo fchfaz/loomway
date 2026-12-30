@@ -10,9 +10,9 @@ import {
   Printer,
   XCircle,
 } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AppHeader, Button, Card, ErrorNote, Loading, Page } from '../../components/ui'
+import { AppHeader, Button, Card, ClassroomBackdrop, ErrorNote, Loading, Page } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { LanguageToggle, useI18n } from '../../lib/i18n'
 import { teacherClient as db } from '../../lib/supabase'
@@ -44,6 +44,7 @@ interface QuestionAnswer {
   is_correct: boolean
   response_ms?: number
   score?: number
+  manually_graded?: boolean
   participants: { removed_at: string | null }
 }
 
@@ -52,6 +53,7 @@ interface QuestionRow {
   position: number
   type?: QuestionType
   prompt: string
+  points?: number
   options?: { id: string; text: string }[]
   correct_option_id?: string | null
   correct_option_ids?: string[]
@@ -67,10 +69,10 @@ interface Report {
 }
 
 const OPTION_BAR_COLORS = [
-  { glyph: '▲', bar: 'bg-[#C81E45]', text: 'text-[#C81E45] dark:text-rose-400' },
-  { glyph: '◆', bar: 'bg-[#0369A1]', text: 'text-[#0369A1] dark:text-sky-400' },
-  { glyph: '●', bar: 'bg-[#B45309]', text: 'text-[#B45309] dark:text-amber-400' },
-  { glyph: '■', bar: 'bg-[#047857]', text: 'text-[#047857] dark:text-emerald-400' },
+  { glyph: '▲', bar: 'bg-[#D6284F]', text: 'text-[#D6284F] dark:text-rose-400' },
+  { glyph: '◆', bar: 'bg-[#0277BD]', text: 'text-[#0277BD] dark:text-sky-400' },
+  { glyph: '●', bar: 'bg-[#D97706]', text: 'text-[#D97706] dark:text-amber-400' },
+  { glyph: '■', bar: 'bg-[#0F766E]', text: 'text-[#0F766E] dark:text-teal-300' },
   { glyph: '★', bar: 'bg-[#6D28D9]', text: 'text-[#6D28D9] dark:text-violet-400' },
   { glyph: '✚', bar: 'bg-[#BE185D]', text: 'text-[#BE185D] dark:text-pink-400' },
 ]
@@ -81,31 +83,54 @@ export function ResultsPage() {
   const [report, setReport] = useState<Report | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [gradingKey, setGradingKey] = useState<string | null>(null)
 
-  useEffect(() => {
-    void (async () => {
-      const [session, results, questions] = await Promise.all([
-        db.from('game_sessions').select('quiz_title,status').eq('id', sessionId).single(),
-        db.from('session_results').select('*,participants(nickname,team,avatar)').eq('session_id', sessionId).order('rank'),
-        db.from('session_questions')
-          .select('id,position,type,prompt,options,correct_option_id,correct_option_ids,accepted_answers,explanation,answers(participant_id,option_id,option_ids,text_answer,is_correct,response_ms,score,participants(removed_at))')
-          .eq('session_id', sessionId)
-          .not('opened_at', 'is', null)
-          .order('position'),
-      ])
-      const failed = session.error ?? results.error ?? questions.error
-      if (failed) return setError(errorText(failed, lang))
-      if (session.data!.status !== 'finished') return setError(t('results.notFinished'))
-      setReport({
-        title: session.data!.quiz_title,
-        results: results.data as unknown as Result[],
-        questions: questions.data as unknown as QuestionRow[],
-      })
-    })()
+  const loadReport = useCallback(async () => {
+    const [session, results, questions] = await Promise.all([
+      db.from('game_sessions').select('quiz_title,status').eq('id', sessionId).single(),
+      db.from('session_results').select('*,participants(nickname,team,avatar)').eq('session_id', sessionId).order('rank'),
+      db.from('session_questions')
+        .select('id,position,type,prompt,points,options,correct_option_id,correct_option_ids,accepted_answers,explanation,answers(participant_id,option_id,option_ids,text_answer,is_correct,response_ms,score,manually_graded,participants(removed_at))')
+        .eq('session_id', sessionId)
+        .not('opened_at', 'is', null)
+        .order('position'),
+    ])
+    const failed = session.error ?? results.error ?? questions.error
+    if (failed) return setError(errorText(failed, lang))
+    if (session.data!.status !== 'finished') return setError(t('results.notFinished'))
+    setError(null)
+    setReport({
+      title: session.data!.quiz_title,
+      results: results.data as unknown as Result[],
+      questions: questions.data as unknown as QuestionRow[],
+    })
   }, [sessionId, lang, t])
 
+  useEffect(() => {
+    void loadReport()
+  }, [loadReport])
+
+  async function gradeOpenEnded(questionId: string, participantId: string, isCorrect: boolean) {
+    const key = `${questionId}:${participantId}`
+    setGradingKey(key)
+    setError(null)
+    const { error } = await db.rpc('grade_open_ended', {
+      p_session_question_id: questionId,
+      p_participant_id: participantId,
+      p_is_correct: isCorrect,
+    })
+    if (error) setError(errorText(error, lang))
+    else await loadReport()
+    setGradingKey(null)
+  }
+
+  const isQuestionGraded = (q: QuestionRow) =>
+    !q.type ||
+    isGradedType(q.type) ||
+    (q.type === 'open_ended' && q.answers.some((a) => a.manually_graded))
+
   const gradedQuestions = report
-    ? report.questions.filter((q) => !q.type || isGradedType(q.type))
+    ? report.questions.filter(isQuestionGraded)
     : []
 
   function exportCsv() {
@@ -174,7 +199,8 @@ export function ResultsPage() {
     report?.results.find((r) => r.participant_id === pid)?.participants.nickname ?? '—'
 
   return (
-    <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
+    <div className="relative min-h-screen overflow-x-clip">
+      <ClassroomBackdrop />
       <div className="print:hidden">
         <AppHeader
           showTeacherNav
@@ -188,7 +214,7 @@ export function ResultsPage() {
 
       <Page>
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+          <Link to="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-400 dark:hover:text-teal-300">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t('nav.backDashboard')}
           </Link>
@@ -221,28 +247,28 @@ export function ResultsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-4 sm:divide-y-0">
+            <div className="animate-card-pop loomway-surface grid grid-cols-2 divide-x divide-y divide-[#DAE7E4] overflow-hidden rounded-2xl border dark:divide-[#223B40] sm:grid-cols-4 sm:divide-y-0">
               <div className="px-5 py-4">
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('results.participants')}</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('results.participants')}</p>
+                <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
                   {report.results.length}
                 </p>
               </div>
               <div className="px-5 py-4">
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('results.avgScore')}</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('results.avgScore')}</p>
+                <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
                   {avgScore}
                 </p>
               </div>
               <div className="px-5 py-4">
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('results.avgAccuracy')}</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-indigo-700 tabular-nums dark:text-indigo-400">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('results.avgAccuracy')}</p>
+                <p className="mt-1 font-mono text-2xl font-bold text-teal-700 tabular-nums dark:text-teal-300">
                   {avgAccuracy}%
                 </p>
               </div>
               <div className="px-5 py-4">
-                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('results.openedQuestions')}</p>
-                <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('results.openedQuestions')}</p>
+                <p className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
                   {report.questions.length}
                 </p>
               </div>
@@ -300,15 +326,15 @@ export function ResultsPage() {
                         <tr
                           onClick={() => hasDetailedBreakdown && setExpandedId(isOpen ? null : r.participant_id)}
                           className={`transition ${
-                            hasDetailedBreakdown ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60' : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                          } ${isOpen ? 'bg-indigo-50/50 dark:bg-indigo-950/30' : ''}`}
+                            hasDetailedBreakdown ? 'cursor-pointer hover:bg-teal-50/50 dark:hover:bg-[#172C30]' : 'hover:bg-teal-50/40 dark:hover:bg-[#172C30]'
+                          } ${isOpen ? 'bg-teal-50/70 dark:bg-teal-950/35' : ''}`}
                         >
                           <td className="py-2.5 pr-3 font-mono text-slate-500 dark:text-slate-400">{r.rank}</td>
                           <td className="py-2.5 pr-3 font-medium text-slate-900 dark:text-slate-100">
                             <span className="inline-flex items-center gap-1.5">
                               {hasDetailedBreakdown && (
                                 isOpen
-                                  ? <ChevronDown className="h-4 w-4 shrink-0 text-indigo-700 print:hidden dark:text-indigo-400" aria-hidden="true" />
+                                  ? <ChevronDown className="h-4 w-4 shrink-0 text-teal-700 print:hidden dark:text-teal-300" aria-hidden="true" />
                                   : <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 print:hidden" aria-hidden="true" />
                               )}
                               {av && (
@@ -330,7 +356,7 @@ export function ResultsPage() {
                               )}
                             </td>
                           )}
-                          <td className="py-2.5 pr-3 text-right font-mono font-semibold text-indigo-700 dark:text-indigo-400">{r.score}</td>
+                          <td className="py-2.5 pr-3 text-right font-mono font-bold text-teal-700 dark:text-teal-300">{r.score}</td>
                           <td className="py-2.5 pr-3 text-right font-mono text-emerald-700 dark:text-emerald-400">{r.correct_count}</td>
                           <td className="py-2.5 pr-3 text-right font-mono text-rose-700 dark:text-rose-400">{r.incorrect_count}</td>
                           <td className="py-2.5 pr-3 text-right font-mono text-slate-500 dark:text-slate-400">{r.unanswered_count}</td>
@@ -348,7 +374,7 @@ export function ResultsPage() {
                                 {report.questions.filter((q) => q.type !== 'slide').map((q) => {
                                   const ans = q.answers.find((a) => a.participant_id === r.participant_id)
                                   const qType = q.type ?? 'multiple_choice'
-                                  const graded = isGradedType(qType)
+                                  const graded = isQuestionGraded(q)
                                   let pickedText: string | null = null
                                   if (ans) {
                                     if (qType === 'fill_blank' || qType === 'open_ended') {
@@ -377,7 +403,7 @@ export function ResultsPage() {
                                       <div className="min-w-0 flex-1 space-y-1">
                                         <p className="flex items-start gap-1.5 font-medium text-slate-900 dark:text-slate-100">
                                           {!graded && ans ? (
-                                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-300" aria-hidden="true" />
                                           ) : ans ? (
                                             ans.is_correct ? (
                                               <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -422,7 +448,7 @@ export function ResultsPage() {
                                         </p>
                                       </div>
                                       <div className="shrink-0 pl-5 text-right font-mono text-slate-600 tabular-nums dark:text-slate-400">
-                                        {graded && <span className="font-semibold text-indigo-700 dark:text-indigo-400">+{ans?.score ?? 0}</span>}
+                                        {graded && <span className="font-bold text-teal-700 dark:text-teal-300">+{ans?.score ?? 0}</span>}
                                         {secText && <span className="ml-2 text-slate-500 dark:text-slate-400">{secText}</span>}
                                       </div>
                                     </div>
@@ -447,13 +473,16 @@ export function ResultsPage() {
               <div className="space-y-3">
                 {report.questions.map((q) => {
                   const qType = q.type ?? 'multiple_choice'
-                  const graded = isGradedType(qType)
+                  const graded = isQuestionGraded(q)
                   const activeAnswers = q.answers.filter((a) => !a.participants.removed_at)
                   const correct = activeAnswers.filter((a) => a.is_correct).length
                   const pct = accuracy(correct, report.results.length)
                   const totalResponses = activeAnswers.length
                   const correctSet = new Set(q.correct_option_ids ?? (q.correct_option_id ? [q.correct_option_id] : []))
                   const hasOptions = Boolean(q.options && q.options.length > 0)
+                  const openEndedGradedCount = qType === 'open_ended'
+                    ? activeAnswers.filter((a) => a.manually_graded).length
+                    : 0
                   return (
                     <Card key={q.id} className="break-inside-avoid space-y-3">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -464,23 +493,25 @@ export function ResultsPage() {
                           {qType === 'poll'
                             ? t('results.pollSummary')
                             : qType === 'open_ended'
-                              ? t('results.openEndedSummary', { n: activeAnswers.length })
+                              ? openEndedGradedCount > 0
+                                ? t('results.openEndedGradedSummary', { c: correct, t: openEndedGradedCount })
+                                : t('results.openEndedSummary', { n: activeAnswers.length })
                               : qType === 'slide'
                                 ? t('results.slideSummary')
                                 : `${t('results.correctOf', { c: correct, t: report.results.length })} (${pct}%)`}
                         </span>
                       </div>
                       {graded && (
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCEAE6] dark:bg-[#193035]">
                           <div
-                            className="h-full w-full origin-left rounded-full bg-indigo-600 transition-transform duration-300 dark:bg-indigo-400"
+                            className="animate-bar-grow h-full w-full origin-left rounded-full bg-teal-600 transition-transform duration-300 dark:bg-teal-400"
                             style={{ transform: `scaleX(${pct / 100})` }}
                           />
                         </div>
                       )}
 
                       {hasOptions && q.options && (
-                        <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <div className="space-y-2 border-t border-[#E4EEEB] pt-3 dark:border-[#20393E]">
                           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                             {t('results.distributionTitle')}
                           </p>
@@ -507,9 +538,9 @@ export function ResultsPage() {
                                       {count} ({optPct}%)
                                     </span>
                                   </div>
-                                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCEAE6] dark:bg-[#193035]">
                                     <div
-                                      className={`h-full w-full origin-left rounded-full transition-transform duration-300 ${isCorrect ? 'bg-emerald-600 dark:bg-emerald-400' : palette.bar}`}
+                                      className={`animate-bar-grow h-full w-full origin-left rounded-full transition-transform duration-300 ${isCorrect ? 'bg-emerald-600 dark:bg-emerald-400' : palette.bar}`}
                                       style={{ transform: `scaleX(${totalResponses > 0 ? count / totalResponses : 0})` }}
                                     />
                                   </div>
@@ -527,25 +558,102 @@ export function ResultsPage() {
                               {t('results.acceptedLabel')}: {q.accepted_answers.join(' / ')}
                             </p>
                           )}
-                          <p className="font-medium text-slate-500 dark:text-slate-400">{t('results.textResponsesList')}</p>
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <p className="font-medium text-slate-500 dark:text-slate-400">{t('results.textResponsesList')}</p>
+                            {qType === 'open_ended' && activeAnswers.some((a) => a.text_answer) && (
+                              <p className="text-[11px] text-slate-400 print:hidden dark:text-slate-500">
+                                {t('results.openEndedGradingHint')}
+                              </p>
+                            )}
+                          </div>
                           {activeAnswers.filter((a) => a.text_answer).length === 0 ? (
                             <p className="text-slate-400">{t('host.noTextResponses')}</p>
-                          ) : (
+                          ) : qType === 'fill_blank' ? (
                             <ul className="flex flex-wrap gap-2">
                               {activeAnswers.filter((a) => a.text_answer).map((a, idx) => (
                                 <li
                                   key={idx}
                                   className={`rounded-md border px-2.5 py-1 ${
-                                    qType === 'fill_blank'
-                                      ? a.is_correct
-                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                                        : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
-                                      : 'border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                                    a.is_correct
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                                      : 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
                                   }`}
                                 >
                                   <span className="font-medium">{participantName(a.participant_id)}:</span> {a.text_answer}
                                 </li>
                               ))}
+                            </ul>
+                          ) : (
+                            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+                              {activeAnswers.filter((a) => a.text_answer).map((a, idx) => {
+                                const pid = a.participant_id
+                                const isGrading = pid ? gradingKey === `${q.id}:${pid}` : false
+                                const manuallyGraded = Boolean(a.manually_graded)
+                                return (
+                                  <li
+                                    key={pid ?? idx}
+                                    className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5"
+                                  >
+                                    <div className="min-w-0 flex-1 space-y-0.5">
+                                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                                        {participantName(pid)}
+                                      </p>
+                                      <p className="text-slate-700 dark:text-slate-300">{a.text_answer}</p>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-1.5">
+                                      <span
+                                        className={`font-mono text-[11px] font-semibold tabular-nums ${
+                                          !manuallyGraded
+                                            ? 'text-slate-400 dark:text-slate-500'
+                                            : a.is_correct
+                                              ? 'text-emerald-700 dark:text-emerald-400'
+                                              : 'text-rose-700 dark:text-rose-400'
+                                        }`}
+                                      >
+                                        {!manuallyGraded
+                                          ? t('results.ungradedBadge')
+                                          : a.is_correct
+                                            ? t('results.gradedCorrect', { n: a.score ?? q.points ?? 0 })
+                                            : t('results.gradedWrong')}
+                                      </span>
+                                      {pid && (
+                                        <div className="ml-1 flex items-center gap-1 print:hidden">
+                                          <button
+                                            type="button"
+                                            disabled={isGrading}
+                                            aria-label={t('results.markCorrect')}
+                                            title={t('results.markCorrect')}
+                                            aria-pressed={manuallyGraded && a.is_correct}
+                                            onClick={() => void gradeOpenEnded(q.id, pid, true)}
+                                            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-50 ${
+                                              manuallyGraded && a.is_correct
+                                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                                : 'border-slate-200 bg-white text-slate-500 hover:border-emerald-400 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-emerald-600 dark:hover:text-emerald-400'
+                                            }`}
+                                          >
+                                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={isGrading}
+                                            aria-label={t('results.markWrong')}
+                                            title={t('results.markWrong')}
+                                            aria-pressed={manuallyGraded && !a.is_correct}
+                                            onClick={() => void gradeOpenEnded(q.id, pid, false)}
+                                            className={`inline-flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-50 ${
+                                              manuallyGraded && !a.is_correct
+                                                ? 'border-rose-600 bg-rose-600 text-white'
+                                                : 'border-slate-200 bg-white text-slate-500 hover:border-rose-400 hover:text-rose-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-rose-600 dark:hover:text-rose-400'
+                                            }`}
+                                          >
+                                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                                          </button>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </li>
+                                )
+                              })}
                             </ul>
                           )}
                         </div>

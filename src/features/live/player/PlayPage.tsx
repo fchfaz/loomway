@@ -7,12 +7,12 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ReadAloudButton } from '../../../components/ReadAloudButton'
-import { Button, buttonClass, Card, ErrorNote, Input, Loading, Page } from '../../../components/ui'
+import { Button, buttonClass, Card, ClassroomBackdrop, ErrorNote, Input, Loading, Page } from '../../../components/ui'
 import { useAccessibility } from '../../../lib/accessibility'
-import { errorText } from '../../../lib/errors'
+import { errorCode, errorText } from '../../../lib/errors'
 import { LanguageToggle, useI18n } from '../../../lib/i18n'
 import { getSavedSoundEnabled, playCue } from '../../../lib/sound'
 import { playerClient as db } from '../../../lib/supabase'
@@ -32,7 +32,7 @@ export function PlayPage() {
   const { sessionId = '' } = useParams()
   const { t, lang } = useI18n()
   const { prefs, setPrefs, contentClassName } = useAccessibility()
-  const { snapshot, error, removed, refetch } = useLiveSession(db, sessionId, false)
+  const { snapshot, error, removed, refetch, sendReaction } = useLiveSession(db, sessionId, false)
 
   const [picked, setPicked] = useState<string | null>(null)
   const [pickedIds, setPickedIds] = useState<string[]>([])
@@ -42,9 +42,11 @@ export function PlayPage() {
   const [showA11y, setShowA11y] = useState(false)
   const [reviewFilter, setReviewFilter] = useState<'all' | 'missed'>('all')
   const [lastReaction, setLastReaction] = useState<string | null>(null)
+  const lastReactionAtRef = useRef(0)
 
   // Power-ups state (1 each per session when enabled and not test mode)
   const [used5050, setUsed5050] = useState(false)
+  const [busy5050, setBusy5050] = useState(false)
   const [usedDouble, setUsedDouble] = useState(false)
   const [doubleArmed, setDoubleArmed] = useState(false)
   const [eliminatedMap, setEliminatedMap] = useState<Record<string, Set<string>>>({})
@@ -52,6 +54,10 @@ export function PlayPage() {
   const s = snapshot?.state
   const opening = useCountdown(snapshot, s?.opens_at)
   const left = useCountdown(snapshot, s?.closes_at)
+
+  useEffect(() => {
+    if (s?.me?.used_5050) setUsed5050(true)
+  }, [s?.me?.used_5050])
 
   useEffect(() => {
     setPicked(null)
@@ -102,23 +108,36 @@ export function PlayPage() {
     setPickedIds((prev) => (prev.includes(optionId) ? prev.filter((id) => id !== optionId) : [...prev, optionId]))
   }
 
-  function use5050() {
-    if (used5050 || !s?.question || s.question.options.length < 4) return
-    // Eliminate 2 random options (client-side hint only, server never sends correct_option_id early)
-    const shuffled = [...s.question.options].sort(() => Math.random() - 0.5)
-    const toHide = new Set(shuffled.slice(0, 2).map((o) => o.id))
-    setEliminatedMap((prev) => ({ ...prev, [s.question!.id]: toHide }))
+  async function use5050() {
+    if (used5050 || busy5050 || !s?.question || s.question.options.length < 4) return
+    const questionId = s.question.id
+    setBusy5050(true)
+    setSendError(null)
+    const { data, error } = await db.rpc('use_powerup_5050', { p_session_question_id: questionId })
+    setBusy5050(false)
+    if (error) {
+      if (errorCode(error) === 'powerup_used') setUsed5050(true)
+      setSendError(errorText(error, lang))
+      return
+    }
+    const ids = Array.isArray(data) ? data.map(String) : []
+    setEliminatedMap((prev) => ({ ...prev, [questionId]: new Set(ids) }))
     setUsed5050(true)
   }
 
   function triggerReaction(emoji: string) {
+    const now = Date.now()
+    if (now - lastReactionAtRef.current < 600) return
+    lastReactionAtRef.current = now
     setLastReaction(emoji)
+    sendReaction(emoji, s?.me?.nickname ?? '')
     window.setTimeout(() => setLastReaction((cur) => (cur === emoji ? null : cur)), 1400)
   }
 
   if (removed) {
     return (
-      <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
+      <div className="relative min-h-screen overflow-x-clip">
+        <ClassroomBackdrop />
         <Page narrow>
           <ErrorNote message={t('play.removed')} />
           <Link to="/join" className={buttonClass('outline')}>{t('play.backJoin')}</Link>
@@ -129,11 +148,12 @@ export function PlayPage() {
 
   if (!s) {
     return (
-      <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
+      <div className="relative min-h-screen overflow-x-clip">
+        <ClassroomBackdrop />
         <Page narrow>
           <ErrorNote message={error} />
           {!error && <Loading />}
-          <Link to="/join" className="text-sm font-medium text-indigo-700 hover:underline dark:text-indigo-400">
+          <Link to="/join" className="text-sm font-semibold text-teal-700 hover:underline dark:text-teal-300">
             {t('play.backJoin')}
           </Link>
         </Page>
@@ -165,46 +185,102 @@ export function PlayPage() {
     ? reviewList.filter((r) => r.type !== 'poll' && r.type !== 'open_ended' && !r.is_correct)
     : reviewList
 
+  const reviewSection = !isTestMode && reviewList.length > 0 ? (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t('play.reviewTitle')}</h2>
+        <div className="flex gap-1.5 text-xs">
+          <Button
+            variant={reviewFilter === 'all' ? 'primary' : 'outline'}
+            onClick={() => setReviewFilter('all')}
+            className="min-h-[34px] px-3 py-1 text-xs"
+          >
+            {t('play.reviewAll', { n: reviewList.length })}
+          </Button>
+          {missedReviewCount > 0 && (
+            <Button
+              variant={reviewFilter === 'missed' ? 'primary' : 'outline'}
+              onClick={() => setReviewFilter('missed')}
+              className="min-h-[34px] px-3 py-1 text-xs"
+            >
+              {t('play.reviewMissedOnly', { n: missedReviewCount })}
+            </Button>
+          )}
+        </div>
+      </div>
+      {visibleReview.map((item) => (
+        <Card key={item.position} className="animate-fade-in-up space-y-1.5 text-sm">
+          <p className="font-bold text-slate-900 dark:text-slate-100">
+            <span className="font-mono text-teal-700 dark:text-teal-300">{item.position}.</span> {item.prompt}
+          </p>
+          {item.type === 'poll' || item.type === 'open_ended' ? (
+            <p className="text-xs text-slate-600 dark:text-slate-300">{item.user_answer ?? '—'}</p>
+          ) : (
+            <p className="text-xs">
+              {item.is_correct ? (
+                <span className="font-bold text-emerald-700 dark:text-emerald-400">✓ {item.user_answer}</span>
+              ) : (
+                <>
+                  <span className="font-semibold text-rose-700 dark:text-rose-400">✕ {item.user_answer ?? t('play.unanswered')}</span>
+                  {item.correct_answer && (
+                    <>
+                      {' · '}
+                      <span className="font-bold text-emerald-700 dark:text-emerald-400">✓ {item.correct_answer}</span>
+                    </>
+                  )}
+                </>
+              )}
+            </p>
+          )}
+          {item.explanation && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">{item.explanation}</p>
+          )}
+        </Card>
+      ))}
+    </section>
+  ) : null
+
   const reactionsBar = !isTestMode ? (
-    <div className="flex items-center justify-center gap-2 pt-2">
-      <span className="text-[11px] text-slate-400">{t('play.reactionsLabel')}</span>
+    <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
+      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('play.reactionsLabel')}</span>
       {REACTIONS.map((emoji) => (
         <button
           key={emoji}
           type="button"
           onClick={() => triggerReaction(emoji)}
-          className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-base transition hover:scale-110 dark:border-slate-700 dark:bg-slate-800"
+          className="tactile-btn inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#C9DBD7] bg-white text-xl shadow-xs hover:scale-110 hover:border-teal-400 dark:border-[#2C4B51] dark:bg-[#122225]"
         >
           {emoji}
         </button>
       ))}
       {lastReaction && (
-        <span className="animate-fade-in-up text-2xl" aria-live="polite">{lastReaction}</span>
+        <span className="animate-bounce-in text-2xl" aria-live="polite">{lastReaction}</span>
       )}
     </div>
   ) : null
 
   return (
-    <div className={`min-h-screen bg-[#F6F7FB] dark:bg-slate-950 ${contentClassName}`}>
-      <div className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div className={`relative min-h-screen overflow-x-clip ${contentClassName}`}>
+      <ClassroomBackdrop />
+      <div className="sticky top-0 z-30 border-b border-[#CFE0DC]/80 bg-white/85 backdrop-blur-md dark:border-[#213B40]/90 dark:bg-[#0D1C1F]/85">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             {myAvatar && (
-              <span aria-hidden="true" className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-lg ${myAvatar.bg}`}>
+              <span aria-hidden="true" className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xl shadow-xs ${myAvatar.bg}`}>
                 {myAvatar.emoji}
               </span>
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{me?.nickname}</p>
+                <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{me?.nickname}</p>
                 {teamMeta && me?.team && (
-                  <span className={`text-xs font-medium ${teamMeta.colorClass}`}>
+                  <span className={`text-xs font-semibold ${teamMeta.colorClass}`}>
                     {teamMeta.shape} {formatTeamName(me.team, lang)}
                   </span>
                 )}
               </div>
               {s.position > 0 && !me?.self_paced_done && (
-                <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                <p className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
                   {t('play.questionProgress', { pos: s.position, total: s.total })}
                   {isTestMode ? ` · ${t('host.testModeBadge')}` : isSelfPaced ? ` · ${t('host.selfPacedBadge')}` : ''}
                 </p>
@@ -217,10 +293,10 @@ export function PlayPage() {
               onClick={() => setShowA11y((v) => !v)}
               aria-label={t('a11y.title')}
               title={t('a11y.title')}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+              className={`tactile-btn inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${
                 showA11y
-                  ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  ? 'border-teal-500 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/60 dark:text-teal-200'
+                  : 'border-[#C9DBD7] bg-white text-slate-600 hover:bg-teal-50/50 dark:border-[#2C4B51] dark:bg-[#122225] dark:text-slate-300'
               }`}
             >
               <Accessibility className="h-4 w-4" aria-hidden="true" />
@@ -230,14 +306,14 @@ export function PlayPage() {
           </div>
         </div>
         {showA11y && (
-          <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5 dark:border-slate-800 dark:bg-slate-800/60">
-            <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-4 text-xs text-slate-700 dark:text-slate-200">
+          <div className="animate-fade-in-up border-t border-[#DCEAE6] bg-[#F2F8F6] px-4 py-2.5 dark:border-[#223B40] dark:bg-[#0F1E21]">
+            <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-4 text-xs font-medium text-slate-700 dark:text-slate-200">
               <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
                 <input
                   type="checkbox"
                   checked={prefs.fontSize === 'large'}
                   onChange={(e) => setPrefs({ fontSize: e.target.checked ? 'large' : 'normal' })}
-                  className="h-3.5 w-3.5 accent-indigo-700"
+                  className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
                 />
                 <span>{t('a11y.largeText')}</span>
               </label>
@@ -246,7 +322,7 @@ export function PlayPage() {
                   type="checkbox"
                   checked={prefs.dyslexiaFriendly}
                   onChange={(e) => setPrefs({ dyslexiaFriendly: e.target.checked })}
-                  className="h-3.5 w-3.5 accent-indigo-700"
+                  className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
                 />
                 <span>{t('a11y.dyslexia')}</span>
               </label>
@@ -255,7 +331,7 @@ export function PlayPage() {
                   type="checkbox"
                   checked={prefs.highContrast}
                   onChange={(e) => setPrefs({ highContrast: e.target.checked })}
-                  className="h-3.5 w-3.5 accent-indigo-700"
+                  className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
                 />
                 <span>{t('a11y.highContrast')}</span>
               </label>
@@ -268,16 +344,19 @@ export function PlayPage() {
         <ErrorNote message={sendError ?? error} />
 
         {s.status === 'waiting' && (
-          <Card className="animate-fade-in-up space-y-3 py-10 text-center">
+          <Card className="animate-card-pop space-y-4 py-12 text-center">
             {myAvatar && (
-              <span aria-hidden="true" className={`mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full text-3xl ${myAvatar.bg}`}>
-                {myAvatar.emoji}
-              </span>
+              <div className="relative mx-auto inline-flex h-20 w-20 items-center justify-center">
+                <span className="animate-pulse-ring absolute inset-0 rounded-full bg-teal-400/35" aria-hidden="true" />
+                <span aria-hidden="true" className={`animate-float-gentle relative inline-flex h-20 w-20 items-center justify-center rounded-full text-4xl shadow-md ${myAvatar.bg}`}>
+                  {myAvatar.emoji}
+                </span>
+              </div>
             )}
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('play.waitingTitle')}</h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{t('play.waitingDesc')}</p>
+            <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">{t('play.waitingTitle')}</h1>
+            <p className="mx-auto max-w-sm text-sm text-slate-600 dark:text-slate-400">{t('play.waitingDesc')}</p>
             {teamMeta && me?.team && (
-              <p className={`pt-1 text-sm font-semibold ${teamMeta.colorClass}`}>
+              <p className={`pt-1 text-sm font-bold ${teamMeta.colorClass}`}>
                 {teamMeta.shape} {formatTeamName(me.team, lang)}
               </p>
             )}
@@ -286,9 +365,9 @@ export function PlayPage() {
         )}
 
         {s.status === 'question' && isSelfPaced && me?.self_paced_done && (
-          <div className="animate-fade-in-up space-y-5">
-            <Card className="space-y-2 py-8 text-center">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+          <div className="animate-card-pop space-y-5">
+            <Card className="space-y-2.5 py-9 text-center">
+              <CheckCircle2 className="animate-bounce-in mx-auto h-12 w-12 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
                 {isTestMode ? t('play.testSubmittedTitle') : t('play.selfPacedDoneTitle')}
               </h1>
@@ -296,67 +375,14 @@ export function PlayPage() {
                 {isTestMode ? t('play.testSubmittedDesc') : t('play.selfPacedDoneDesc')}
               </p>
               {!isTestMode && (
-                <p className="pt-2 font-mono text-sm font-semibold text-indigo-700 tabular-nums dark:text-indigo-400">
+                <p className="pt-2 font-mono text-sm font-bold text-teal-700 tabular-nums dark:text-teal-300">
                   {t('podium.points', { n: me.score ?? 0 })} · {t('play.rankLabel', { n: me.rank ?? '-' })} · {t('play.finishedCorrect', { n: me.correct_count ?? 0 })}
                 </p>
               )}
               <p className="text-xs text-slate-500 dark:text-slate-400">{t('play.selfPacedWaitingClose')}</p>
             </Card>
 
-            {!isTestMode && reviewList.length > 0 && (
-              <section className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t('play.reviewTitle')}</h2>
-                  <div className="flex gap-1.5 text-xs">
-                    <Button
-                      variant={reviewFilter === 'all' ? 'primary' : 'outline'}
-                      onClick={() => setReviewFilter('all')}
-                      className="px-2.5 py-1 text-xs"
-                    >
-                      {t('play.reviewAll', { n: reviewList.length })}
-                    </Button>
-                    {missedReviewCount > 0 && (
-                      <Button
-                        variant={reviewFilter === 'missed' ? 'primary' : 'outline'}
-                        onClick={() => setReviewFilter('missed')}
-                        className="px-2.5 py-1 text-xs"
-                      >
-                        {t('play.reviewMissedOnly', { n: missedReviewCount })}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                {visibleReview.map((item) => (
-                  <Card key={item.position} className="space-y-1.5 text-sm">
-                    <p className="font-semibold text-slate-900 dark:text-slate-100">
-                      <span className="font-mono text-slate-400">{item.position}.</span> {item.prompt}
-                    </p>
-                    {item.type === 'poll' || item.type === 'open_ended' ? (
-                      <p className="text-xs text-slate-600 dark:text-slate-300">{item.user_answer ?? '—'}</p>
-                    ) : (
-                      <p className="text-xs">
-                        {item.is_correct ? (
-                          <span className="font-semibold text-emerald-700 dark:text-emerald-400">✓ {item.user_answer}</span>
-                        ) : (
-                          <>
-                            <span className="font-medium text-rose-700 dark:text-rose-400">✕ {item.user_answer ?? t('play.unanswered')}</span>
-                            {item.correct_answer && (
-                              <>
-                                {' · '}
-                                <span className="font-semibold text-emerald-700 dark:text-emerald-400">✓ {item.correct_answer}</span>
-                              </>
-                            )}
-                          </>
-                        )}
-                      </p>
-                    )}
-                    {item.explanation && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{item.explanation}</p>
-                    )}
-                  </Card>
-                ))}
-              </section>
-            )}
+            {reviewSection}
           </div>
         )}
 
@@ -364,11 +390,17 @@ export function PlayPage() {
           <div className="space-y-4">
             {!isSelfPaced && s.question?.type !== 'slide' && (
               opening && opening > 0 ? (
-                <Card className="py-10 text-center">
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('play.getReady')}</p>
-                  <p className="mt-1 font-mono text-6xl font-bold text-indigo-700 tabular-nums dark:text-indigo-400">
-                    {Math.ceil(opening / 1000)}
-                  </p>
+                <Card className="py-12 text-center">
+                  <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{t('play.getReady')}</p>
+                  <div className="relative mx-auto mt-3 inline-flex h-24 w-24 items-center justify-center">
+                    <span className="animate-pulse-ring absolute inset-0 rounded-full bg-teal-500/35" aria-hidden="true" />
+                    <p
+                      key={Math.ceil(opening / 1000)}
+                      className="animate-bounce-in relative font-mono text-6xl font-bold text-teal-700 tabular-nums dark:text-teal-300"
+                    >
+                      {Math.ceil(opening / 1000)}
+                    </p>
+                  </div>
                 </Card>
               ) : (
                 <TimerBar remainingMs={left} totalMs={totalMs} hurryText={t('host.hurry')} />
@@ -376,45 +408,50 @@ export function PlayPage() {
             )}
 
             {isSelfPaced && (
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCEAE6] dark:bg-[#193035]">
                 <div
-                  className="h-full w-full origin-left rounded-full bg-indigo-600 transition-transform duration-300 dark:bg-indigo-400"
+                  className="h-full w-full origin-left rounded-full bg-teal-600 transition-transform duration-300 dark:bg-teal-400"
                   style={{ transform: `scaleX(${s.total > 0 ? Math.min(1, (me?.answered_total ?? 0) / s.total) : 0})` }}
                 />
               </div>
             )}
 
             {s.question && (
-              <div key={s.question.id} className="animate-fade-in-up space-y-4">
-                <Card className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 sm:text-2xl">{s.question.prompt}</h1>
+              <div key={s.question.id} className="animate-card-pop space-y-4">
+                <Card className="space-y-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <h1 className="text-xl font-bold leading-snug text-slate-900 dark:text-slate-100 sm:text-2xl">{s.question.prompt}</h1>
                     <ReadAloudButton text={s.question.prompt} compact />
                   </div>
                   {isSafeImageUrl(s.question.image_url) && (
-                    <img src={s.question.image_url!} alt="" className="mx-auto max-h-56 rounded-xl object-contain" />
+                    <img
+                      src={s.question.image_url!}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="mx-auto max-h-56 rounded-2xl object-contain"
+                    />
                   )}
                 </Card>
 
                 {powerupsEnabled && !alreadySubmitted && s.question.type !== 'slide' && s.question.type !== 'poll' && s.question.type !== 'open_ended' && (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-medium text-slate-500 dark:text-slate-400">{t('play.powerupsTitle')}:</span>
+                    <span className="font-semibold text-slate-500 dark:text-slate-400">{t('play.powerupsTitle')}:</span>
                     {s.question.options.length >= 4 && s.question.type === 'multiple_choice' && (
                       <Button
                         variant="outline"
-                        disabled={used5050}
-                        onClick={use5050}
-                        className="px-2.5 py-1 text-xs"
+                        disabled={used5050 || busy5050}
+                        onClick={() => void use5050()}
+                        className="min-h-[36px] px-3 py-1.5 text-xs"
                       >
-                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Sparkles className="h-3.5 w-3.5 text-teal-600 dark:text-teal-300" aria-hidden="true" />
                         {used5050 ? t('play.power5050Used') : t('play.power5050')}
                       </Button>
                     )}
                     <Button
-                      variant={doubleArmed ? 'primary' : 'outline'}
+                      variant={doubleArmed ? 'amber' : 'outline'}
                       disabled={usedDouble}
                       onClick={() => setDoubleArmed((v) => !v)}
-                      className="px-2.5 py-1 text-xs"
+                      className="min-h-[36px] px-3 py-1.5 text-xs"
                     >
                       <Zap className="h-3.5 w-3.5" aria-hidden="true" />
                       {usedDouble
@@ -449,7 +486,7 @@ export function PlayPage() {
                   />
                 ) : s.question.type === 'multi_select' ? (
                   <div className="space-y-3">
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('play.multiSelectHint')}</p>
+                    <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('play.multiSelectHint')}</p>
                     <OptionGrid
                       options={s.question.options}
                       multiSelect
@@ -459,7 +496,7 @@ export function PlayPage() {
                     />
                     {!alreadySubmitted && (
                       <Button
-                        className="w-full"
+                        className="w-full py-3"
                         disabled={pickedIds.length === 0 || sending || (!isSelfPaced && left === 0)}
                         onClick={() => void submitPayload({ questionId: s.question!.id, optionIds: pickedIds })}
                       >
@@ -483,7 +520,7 @@ export function PlayPage() {
                         disabled={alreadySubmitted || sending || (!isSelfPaced && left === 0)}
                         onChange={(e) => setTextInput(e.target.value)}
                         placeholder={t('play.openEndedPlaceholder')}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        className="w-full rounded-xl border border-[#C9DBD7] bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-3 focus:ring-teal-500/15 dark:border-[#2C4B51] dark:bg-[#0F1E21] dark:text-slate-100"
                       />
                     ) : (
                       <Input
@@ -491,13 +528,13 @@ export function PlayPage() {
                         disabled={alreadySubmitted || sending || (!isSelfPaced && left === 0)}
                         onChange={(e) => setTextInput(e.target.value)}
                         placeholder={t('play.fillBlankPlaceholder')}
-                        className="py-3 text-base"
+                        className="py-3.5 text-base"
                       />
                     )}
                     {!alreadySubmitted && (
                       <Button
                         type="submit"
-                        className="w-full"
+                        className="w-full py-3"
                         disabled={!textInput.trim() || sending || (!isSelfPaced && left === 0)}
                       >
                         {t('play.submitAnswer')}
@@ -507,7 +544,7 @@ export function PlayPage() {
                 )}
 
                 {alreadySubmitted && !isSelfPaced && s.question.type !== 'slide' && (
-                  <p className="rounded-lg bg-slate-100 px-4 py-2.5 text-center text-sm font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  <p className="animate-bounce-in rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-center text-sm font-bold text-teal-800 dark:border-teal-800/70 dark:bg-teal-950/60 dark:text-teal-200">
                     {s.question.type === 'poll'
                       ? t('play.pollRecorded')
                       : s.question.type === 'open_ended'
@@ -521,20 +558,30 @@ export function PlayPage() {
         )}
 
         {s.status === 'reveal' && (
-          <div className="animate-fade-in-up space-y-5">
-            <Card className="space-y-2 py-6 text-center">
+          <div className="animate-card-pop space-y-5">
+            <Card
+              className={`space-y-2.5 py-7 text-center ${
+                s.question?.type !== 'poll' && s.question?.type !== 'open_ended' && s.question?.type !== 'slide'
+                  ? me?.is_correct
+                    ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/35'
+                    : alreadySubmitted
+                      ? 'animate-shake-soft border-rose-300 bg-rose-50/70 dark:border-rose-800 dark:bg-rose-950/35'
+                      : 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/35'
+                  : ''
+              }`}
+            >
               <div className="mx-auto flex justify-center">
                 {s.question?.type === 'poll' || s.question?.type === 'open_ended' || s.question?.type === 'slide' ? (
-                  <CheckCircle2 className="h-10 w-10 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                  <CheckCircle2 className="animate-bounce-in h-12 w-12 text-teal-600 dark:text-teal-300" aria-hidden="true" />
                 ) : me?.is_correct ? (
-                  <CheckCircle2 className="h-10 w-10 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <CheckCircle2 className="animate-bounce-in h-12 w-12 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 ) : alreadySubmitted ? (
-                  <XCircle className="h-10 w-10 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                  <XCircle className="animate-bounce-in h-12 w-12 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                 ) : (
-                  <Clock className="h-10 w-10 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <Clock className="animate-bounce-in h-12 w-12 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 )}
               </div>
-              <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+              <p className="text-3xl font-bold text-slate-900 dark:text-slate-100">
                 {s.question?.type === 'poll'
                   ? t('play.pollRecorded')
                   : s.question?.type === 'open_ended'
@@ -548,7 +595,7 @@ export function PlayPage() {
                           : t('play.unanswered')}
               </p>
               {s.question?.type !== 'poll' && s.question?.type !== 'open_ended' && s.question?.type !== 'slide' && (
-                <p className="text-sm font-medium text-slate-600 tabular-nums dark:text-slate-400">
+                <p className="font-mono text-sm font-semibold text-slate-700 tabular-nums dark:text-slate-300">
                   {t('play.pointsGained', { n: me?.gained ?? 0 })}
                   {!isTestMode && (
                     <>
@@ -559,7 +606,7 @@ export function PlayPage() {
                 </p>
               )}
               {!isTestMode && me?.is_correct && me.streak !== undefined && me.streak >= 2 && (
-                <p className="inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-amber-700 tabular-nums dark:text-amber-400">
+                <p className="animate-bounce-in inline-flex items-center justify-center gap-1.5 text-sm font-bold text-amber-700 tabular-nums dark:text-amber-400">
                   <Flame className="h-4 w-4" aria-hidden="true" />
                   <span>{t('streak.badge', { n: me.streak })}</span>
                   {me.streak_bonus ? <span>· {t('streak.bonus', { n: me.streak_bonus })}</span> : null}
@@ -569,7 +616,7 @@ export function PlayPage() {
             </Card>
             {s.question && (
               <div className="space-y-3">
-                <h1 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{s.question.prompt}</h1>
+                <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">{s.question.prompt}</h1>
                 {s.question.options.length > 0 && (
                   <OptionGrid
                     options={s.question.options}
@@ -580,13 +627,13 @@ export function PlayPage() {
                   />
                 )}
                 {s.question.type === 'fill_blank' && s.question.accepted_answers && (
-                  <p className="rounded-lg bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                     {t('results.acceptedLabel')}: {s.question.accepted_answers.join(' / ')}
                   </p>
                 )}
                 {s.question.explanation && s.question.type !== 'slide' && (
-                  <div className="rounded-lg bg-indigo-50/70 px-4 py-3 text-sm text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-200">
-                    <span className="font-semibold">{t('play.explanationTitle')}: </span>
+                  <div className="rounded-xl bg-teal-50/80 px-4 py-3 text-sm text-teal-950 dark:bg-teal-950/50 dark:text-teal-100">
+                    <span className="font-bold">{t('play.explanationTitle')}: </span>
                     {s.question.explanation}
                   </div>
                 )}
@@ -596,25 +643,26 @@ export function PlayPage() {
         )}
 
         {s.status === 'finished' && (
-          <div className="animate-fade-in-up space-y-5">
-            <Card className="space-y-1.5 py-6 text-center">
+          <div className="animate-card-pop space-y-5">
+            <Card className="space-y-2 py-7 text-center">
               {myAvatar && (
-                <span aria-hidden="true" className={`mx-auto mb-1 inline-flex h-12 w-12 items-center justify-center rounded-full text-2xl ${myAvatar.bg}`}>
+                <span aria-hidden="true" className={`animate-float-gentle mx-auto mb-1 inline-flex h-16 w-16 items-center justify-center rounded-full text-3xl shadow-sm ${myAvatar.bg}`}>
                   {myAvatar.emoji}
                 </span>
               )}
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{me?.nickname}</p>
-              <p className="text-3xl font-bold text-indigo-700 tabular-nums dark:text-indigo-400">
+              <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{me?.nickname}</p>
+              <p className="font-mono text-4xl font-bold text-teal-700 tabular-nums dark:text-teal-300">
                 {t('play.rankLabel', { n: me?.rank ?? '-' })}
               </p>
-              <p className="text-sm text-slate-600 tabular-nums dark:text-slate-400">
+              <p className="text-sm font-medium text-slate-600 tabular-nums dark:text-slate-400">
                 {t('podium.points', { n: me?.score ?? 0 })} · {t('play.finishedCorrect', { n: me?.correct_count ?? 0 })}
               </p>
             </Card>
             {s.leaderboard && s.leaderboard.length > 0 && <Podium rows={s.leaderboard} />}
-            <Link to="/join" className={`${buttonClass('outline')} w-full`}>
+            <Link to="/join" className={`${buttonClass('amber')} w-full py-3`}>
               {t('play.joinAnother')}
             </Link>
+            {reviewSection}
           </div>
         )}
 

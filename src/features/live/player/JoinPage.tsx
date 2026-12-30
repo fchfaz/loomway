@@ -1,6 +1,8 @@
+import { Sparkles } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { AppHeader, Button, Card, ErrorNote, Input, Page } from '../../../components/ui'
+import joinBannerImg from '../../../assets/images/join_lobby_banner_1798612202800.jpg'
+import { AppHeader, Button, Card, ClassroomBackdrop, ErrorNote, Input, Page } from '../../../components/ui'
 import { errorText } from '../../../lib/errors'
 import { LanguageToggle, useI18n } from '../../../lib/i18n'
 import { playerClient as db } from '../../../lib/supabase'
@@ -55,10 +57,11 @@ export function JoinPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
+    <div className="relative min-h-screen overflow-x-clip">
+      <ClassroomBackdrop />
       <AppHeader
         action={
-          <Link to="/login" className="text-sm font-medium text-indigo-700 hover:underline whitespace-nowrap shrink-0 dark:text-indigo-400">
+          <Link to="/login" className="text-sm font-bold text-teal-700 hover:underline whitespace-nowrap shrink-0 dark:text-teal-300">
             {t('join.teacherLink')}
           </Link>
         }
@@ -68,65 +71,79 @@ export function JoinPage() {
           <ThemeToggle />
           <LanguageToggle />
         </div>
-        <Card className="space-y-5 p-6">
-          <div className="space-y-1 text-center">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('join.title')}</h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{t('join.subtitle')}</p>
+        <Card className="animate-card-pop overflow-hidden p-0">
+          <div className="border-b border-[#DCEAE6] bg-[#EDF5F3] p-3 dark:border-[#244147] dark:bg-[#13262A]">
+            <img
+              src={joinBannerImg}
+              alt={t('join.title')}
+              referrerPolicy="no-referrer"
+              className="aspect-[16/7] w-full rounded-xl object-cover"
+            />
           </div>
-          <form onSubmit={join} className="space-y-4">
-            <label className="block space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-              <span>{t('join.pinLabel')}</span>
-              <Input
-                name="pin"
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/[^\d\s]/g, '').slice(0, 7))}
-                placeholder={t('join.pinPlaceholder')}
-                inputMode="numeric"
-                required
-                maxLength={7}
-                className="py-3 text-center font-mono text-3xl font-semibold tracking-[0.2em]"
-              />
-            </label>
-            <label className="block space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-              <span>{t('join.nicknameLabel')}</span>
-              <Input
-                name="nickname"
-                placeholder={t('join.nicknamePlaceholder')}
-                required
-                minLength={2}
-                maxLength={20}
-                autoFocus={initialPin.length === 6}
-                className="py-2.5 text-base"
-              />
-            </label>
+          <div className="space-y-5 p-6">
+            <div className="space-y-1 text-center">
+              <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">{t('join.title')}</h1>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{t('join.subtitle')}</p>
+            </div>
+            <form onSubmit={join} className="space-y-4">
+              <label className="block space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <span>{t('join.pinLabel')}</span>
+                <Input
+                  name="pin"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/[^\d\s]/g, '').slice(0, 7))}
+                  placeholder={t('join.pinPlaceholder')}
+                  inputMode="numeric"
+                  required
+                  maxLength={7}
+                  className="py-3.5 text-center font-mono text-3xl font-bold tracking-[0.22em] text-teal-800 dark:text-teal-200"
+                />
+              </label>
+              <label className="block space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-300">
+                <span>{t('join.nicknameLabel')}</span>
+                <Input
+                  name="nickname"
+                  placeholder={t('join.nicknamePlaceholder')}
+                  required
+                  minLength={2}
+                  maxLength={20}
+                  autoFocus={initialPin.length === 6}
+                  className="py-3 text-base font-medium"
+                />
+              </label>
 
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('join.avatarLabel')}</legend>
-              <div className="grid grid-cols-6 gap-2">
-                {AVATAR_OPTIONS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => pickAvatar(item.id)}
-                    aria-label={item.label}
-                    aria-pressed={avatar === item.id}
-                    className={`flex h-11 items-center justify-center rounded-xl text-xl transition ${item.bg} ${
-                      avatar === item.id
-                        ? 'ring-2 ring-indigo-700 ring-offset-2 dark:ring-indigo-400 dark:ring-offset-slate-900'
-                        : 'opacity-80 hover:opacity-100'
-                    }`}
-                  >
-                    {item.emoji}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+              <fieldset className="space-y-2.5">
+                <legend className="text-sm font-semibold text-slate-700 dark:text-slate-300">{t('join.avatarLabel')}</legend>
+                <div className="grid grid-cols-6 gap-2.5">
+                  {AVATAR_OPTIONS.map((item) => {
+                    const active = avatar === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => pickAvatar(item.id)}
+                        aria-label={item.label}
+                        aria-pressed={active}
+                        className={`tactile-btn flex h-12 items-center justify-center rounded-2xl text-2xl ${item.bg} ${
+                          active
+                            ? 'scale-105 ring-3 ring-teal-600 ring-offset-2 ring-offset-white dark:ring-teal-400 dark:ring-offset-[#122225]'
+                            : 'opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <span className={active ? 'animate-bounce-in' : ''}>{item.emoji}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </fieldset>
 
-            <Button type="submit" className="w-full py-3 text-base" disabled={busy}>
-              {t('join.submit')}
-            </Button>
-            <ErrorNote message={error} />
-          </form>
+              <Button type="submit" variant="amber" className="w-full py-3.5 text-base font-bold" disabled={busy}>
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                {t('join.submit')}
+              </Button>
+              <ErrorNote message={error} />
+            </form>
+          </div>
         </Card>
       </Page>
     </div>

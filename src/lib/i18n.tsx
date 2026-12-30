@@ -25,6 +25,8 @@ const idDict = {
   'nav.duplicate': 'Duplikat',
   'nav.exportJson': 'Ekspor JSON',
   'nav.importJson': 'Impor JSON',
+  'nav.more': 'Lainnya',
+  'nav.confirm': 'Ya, lanjutkan',
 
   // Auth / Login
   'login.subtitle': 'Kuis langsung untuk kelas yang lebih aktif, cepat, dan menyenangkan.',
@@ -47,6 +49,8 @@ const idDict = {
   'login.feature2Desc': 'Peringkat diperbarui otomatis dan ditutup podium 3 besar.',
   'login.feature3Title': 'Siap pakai & ekspor CSV',
   'login.feature3Desc': 'Template siap impor, tempel massal, dan laporan rapi.',
+  'login.tryDemo': 'Coba akun demo pengajar',
+  'login.demoHint': 'Mode lokal aktif — langsung masuk dengan satu kuis contoh siap pakai.',
 
   // Dashboard
   'dash.title': 'Dashboard',
@@ -151,6 +155,17 @@ const idDict = {
   'editor.clearDeadline': 'Hapus tenggat',
   'editor.explanationBadge': 'Pembahasan',
   'editor.imageBadge': 'Gambar',
+  'editor.sessionSettings': 'Pengaturan sesi',
+  'editor.showSettings': 'Ubah pengaturan',
+  'editor.hideSettings': 'Sembunyikan',
+  'editor.moreTools': 'Alat lainnya',
+  'editor.confirmDeleteQuizTitle': 'Hapus kuis?',
+  'editor.confirmDeleteQuestionTitle': 'Hapus soal?',
+  'editor.saveAndAdd': 'Simpan & tambah lagi',
+  'editor.savedNext': 'Soal disimpan. Siap menambah soal berikutnya.',
+  'editor.duplicateQuestion': 'Duplikat soal',
+  'editor.imagePreviewAlt': 'Pratinjau gambar soal',
+  'editor.imagePreviewError': 'Gambar gagal dimuat. Periksa kembali URL.',
 
   // Teleport
   'teleport.title': 'Teleport soal dari kuis & template',
@@ -246,6 +261,13 @@ const idDict = {
   'results.slideSummary': 'Slide materi (tidak dinilai)',
   'results.acceptedLabel': 'Kunci diterima',
   'results.textResponsesList': 'Daftar jawaban siswa',
+  'results.markCorrect': 'Tandai benar',
+  'results.markWrong': 'Tandai salah',
+  'results.gradedCorrect': 'Benar (+{n})',
+  'results.gradedWrong': 'Salah (0)',
+  'results.ungradedBadge': 'Belum dinilai',
+  'results.openEndedGradingHint': 'Klik benar/salah untuk menilai jawaban terbuka dan memperbarui skor akhir.',
+  'results.openEndedGradedSummary': 'Jawaban terbuka ({c}/{t} dinilai benar)',
 
   // Bulk Import
   'bulk.title': 'Impor soal massal',
@@ -330,6 +352,13 @@ const idDict = {
   'host.selfPacedStudentDone': 'Selesai',
   'host.selfPacedStudentCount': '{a}/{t} terjawab',
   'host.finishSelfPaced': 'Akhiri sesi & simpan laporan',
+  'host.confirmEndTitle': 'Akhiri sesi?',
+  'host.confirmRemoveTitle': 'Keluarkan peserta?',
+  'host.removeConfirmCta': 'Keluarkan',
+  'host.liveReactionsAria': 'Reaksi langsung dari peserta',
+  'host.showJoinQr': 'Tampilkan QR & PIN',
+  'host.joinPopoverTitle': 'Gabung ke sesi ini',
+  'host.lobbyLockedNote': 'Lobby sedang dikunci. Buka kunci agar peserta baru bisa masuk.',
 
   // Play
   'play.removed': 'Anda telah dikeluarkan dari sesi ini.',
@@ -404,6 +433,7 @@ const idDict = {
   'err.closed': 'Waktu menjawab sudah habis.',
   'err.no_participants': 'Belum ada peserta yang bergabung.',
   'err.stale_state': 'Status sesi sudah berubah. Layar diperbarui.',
+  'err.powerup_used': 'Power-up 50/50 sudah digunakan pada sesi ini.',
   'err.generic': 'Terjadi kesalahan. Coba lagi.',
 } as const
 
@@ -430,6 +460,8 @@ const enDict: Record<TranslationKey, string> = {
   'nav.duplicate': 'Duplicate',
   'nav.exportJson': 'Export JSON',
   'nav.importJson': 'Import JSON',
+  'nav.more': 'More',
+  'nav.confirm': 'Confirm',
 
   // Auth / Login
   'login.subtitle': 'Live classroom quizzes built for faster prep, crisp pacing, and clear results.',
@@ -452,6 +484,8 @@ const enDict: Record<TranslationKey, string> = {
   'login.feature2Desc': 'Standings update in real time with a top-3 podium.',
   'login.feature3Title': 'Templates & CSV export',
   'login.feature3Desc': 'Ready-made sets, bulk paste import, and clean reports.',
+  'login.tryDemo': 'Try demo teacher account',
+  'login.demoHint': 'Local mode active — jump straight in with a ready-to-play sample quiz.',
 
   // Dashboard
   'dash.title': 'Dashboard',
@@ -556,6 +590,17 @@ const enDict: Record<TranslationKey, string> = {
   'editor.clearDeadline': 'Clear deadline',
   'editor.explanationBadge': 'Explanation',
   'editor.imageBadge': 'Image',
+  'editor.sessionSettings': 'Session settings',
+  'editor.showSettings': 'Customize',
+  'editor.hideSettings': 'Hide',
+  'editor.moreTools': 'More tools',
+  'editor.confirmDeleteQuizTitle': 'Delete quiz?',
+  'editor.confirmDeleteQuestionTitle': 'Delete question?',
+  'editor.saveAndAdd': 'Save & add another',
+  'editor.savedNext': 'Question saved. Ready for the next one.',
+  'editor.duplicateQuestion': 'Duplicate question',
+  'editor.imagePreviewAlt': 'Question image preview',
+  'editor.imagePreviewError': 'Image failed to load. Check the URL.',
 
   // Teleport
   'teleport.title': 'Teleport questions from quizzes & templates',
@@ -651,6 +696,13 @@ const enDict: Record<TranslationKey, string> = {
   'results.slideSummary': 'Lesson slide (ungraded)',
   'results.acceptedLabel': 'Accepted answers',
   'results.textResponsesList': 'Student written answers',
+  'results.markCorrect': 'Mark correct',
+  'results.markWrong': 'Mark wrong',
+  'results.gradedCorrect': 'Correct (+{n})',
+  'results.gradedWrong': 'Wrong (0)',
+  'results.ungradedBadge': 'Ungraded',
+  'results.openEndedGradingHint': 'Mark open-ended responses correct or wrong to update final scores and standings.',
+  'results.openEndedGradedSummary': 'Open-ended ({c}/{t} marked correct)',
 
   // Bulk Import
   'bulk.title': 'Bulk paste questions',
@@ -735,6 +787,13 @@ const enDict: Record<TranslationKey, string> = {
   'host.selfPacedStudentDone': 'Done',
   'host.selfPacedStudentCount': '{a}/{t} answered',
   'host.finishSelfPaced': 'End session & save report',
+  'host.confirmEndTitle': 'End session?',
+  'host.confirmRemoveTitle': 'Remove participant?',
+  'host.removeConfirmCta': 'Remove',
+  'host.liveReactionsAria': 'Live student reactions',
+  'host.showJoinQr': 'Show join QR & PIN',
+  'host.joinPopoverTitle': 'Join this session',
+  'host.lobbyLockedNote': 'Lobby is locked. Unlock to allow late joiners.',
 
   // Play
   'play.removed': 'You have been removed from this session.',
@@ -809,6 +868,7 @@ const enDict: Record<TranslationKey, string> = {
   'err.closed': 'Time is up for this question.',
   'err.no_participants': 'No participants have joined yet.',
   'err.stale_state': 'Session state changed. Refreshing screen.',
+  'err.powerup_used': 'The 50/50 power-up was already used in this session.',
   'err.generic': 'Something went wrong. Please try again.',
 }
 
@@ -868,7 +928,7 @@ export function LanguageToggle({ className = '' }: { className?: string }) {
     <div
       role="group"
       aria-label="Language"
-      className={`inline-flex items-center rounded-lg bg-slate-200/70 p-0.5 dark:bg-slate-800 ${className}`}
+      className={`inline-flex h-9 items-center rounded-xl border border-[#C9DBD7] bg-[#E8F1EF] p-0.5 dark:border-[#2C4B51] dark:bg-[#0F1E21] ${className}`}
     >
       {(['id', 'en'] as const).map((code) => (
         <button
@@ -876,9 +936,9 @@ export function LanguageToggle({ className = '' }: { className?: string }) {
           type="button"
           onClick={() => setLang(code)}
           aria-pressed={lang === code}
-          className={`whitespace-nowrap shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold uppercase transition ${
+          className={`h-full whitespace-nowrap shrink-0 rounded-lg px-2.5 text-xs font-bold uppercase transition duration-150 ${
             lang === code
-              ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-600 dark:text-white'
+              ? 'bg-white text-teal-800 shadow-xs dark:bg-teal-600 dark:text-white'
               : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
           }`}
         >

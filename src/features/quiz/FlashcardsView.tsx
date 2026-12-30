@@ -107,13 +107,16 @@ export function FlashcardsView({ questions }: { questions: Question[] }) {
 
   if (done) {
     return (
-      <Card className="mx-auto max-w-2xl space-y-5 p-8 text-center">
-        <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-        <div className="space-y-1">
+      <Card className="animate-card-pop mx-auto max-w-2xl space-y-5 p-10 text-center">
+        <div className="relative mx-auto inline-flex h-16 w-16 items-center justify-center">
+          <span className="animate-pulse-ring absolute inset-0 rounded-full bg-emerald-400/35" aria-hidden="true" />
+          <CheckCircle2 className="animate-bounce-in relative h-14 w-14 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+        </div>
+        <div className="space-y-1.5">
           <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('flash.completeTitle')}</h2>
           <p className="text-sm text-slate-600 dark:text-slate-400">{t('flash.completeDesc')}</p>
         </div>
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="flex flex-wrap justify-center gap-2.5">
           <Button onClick={restartAll}>
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {t('flash.reset')}
@@ -132,20 +135,20 @@ export function FlashcardsView({ questions }: { questions: Question[] }) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-600 tabular-nums dark:text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-400">
         <span>{t('preview.progress', { i: index + 1, n: deck.length })}</span>
         <div className="flex items-center gap-3">
           <span className="text-emerald-700 dark:text-emerald-400">
             {t('flash.progressLabel', { known: knownIds.size, total: deck.length })}
           </span>
-          <Button variant="outline" onClick={shuffleDeck} className="px-2.5 py-1 text-xs">
+          <Button variant="outline" onClick={shuffleDeck} className="min-h-[34px] px-2.5 py-1 text-xs">
             <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
             {t('flash.shuffle')}
           </Button>
         </div>
       </div>
 
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCEAE6] dark:bg-[#193035]">
         <div
           className="h-full w-full origin-left rounded-full bg-emerald-600 transition-transform duration-300 dark:bg-emerald-400"
           style={{ transform: `scaleX(${progressRatio})` }}
@@ -157,52 +160,64 @@ export function FlashcardsView({ questions }: { questions: Question[] }) {
         tabIndex={0}
         onClick={() => setFlipped((f) => !f)}
         onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setFlipped((f) => !f) } }}
-        className={`relative flex min-h-[280px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 p-8 text-center shadow-xs transition duration-200 select-none ${
-          flipped
-            ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-700 dark:bg-indigo-950/40'
-            : 'border-slate-200 bg-white hover:border-indigo-200 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700'
-        }`}
+        className="flashcard-scene cursor-pointer select-none focus-visible:rounded-3xl"
+        aria-label={flipped ? t('flash.back') : t('flash.front')}
       >
-        <div className="absolute right-4 top-4" onClick={(e) => e.stopPropagation()}>
-          <ReadAloudButton text={flipped ? backText : current.prompt} compact />
+        <div className={`flashcard-inner ${flipped ? 'is-flipped' : ''}`}>
+          {/* Front Face */}
+          <div className="flashcard-face loomway-surface absolute inset-0 flex min-h-[300px] flex-col items-center justify-center rounded-3xl border-2 border-[#C9DBD7] p-8 text-center dark:border-[#2C4B51]">
+            <div className="absolute right-4 top-4" onClick={(e) => e.stopPropagation()}>
+              <ReadAloudButton text={current.prompt} compact />
+            </div>
+            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+              {t('flash.front')}
+            </p>
+            <div className="space-y-4">
+              {isSafeImageUrl(current.image_url) && (
+                <img
+                  src={current.image_url!}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="mx-auto max-h-36 rounded-xl object-contain"
+                />
+              )}
+              <p className="text-2xl font-bold leading-snug text-slate-900 dark:text-slate-100 sm:text-3xl">{current.prompt}</p>
+            </div>
+            <p className="absolute bottom-3.5 text-[11px] font-medium text-slate-400">{t('flash.hint')}</p>
+          </div>
+
+          {/* Back Face */}
+          <div className="flashcard-face flashcard-back absolute inset-0 flex min-h-[300px] flex-col items-center justify-center rounded-3xl border-2 border-teal-400/70 bg-gradient-to-br from-teal-50 to-emerald-50/80 p-8 text-center shadow-md dark:border-teal-500/60 dark:from-[#123035] dark:to-[#102926]">
+            <div className="absolute right-4 top-4" onClick={(e) => e.stopPropagation()}>
+              <ReadAloudButton text={backText} compact />
+            </div>
+            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+              {t('flash.back')}
+            </p>
+            <div className="space-y-3">
+              <p className="text-2xl font-bold leading-snug text-teal-900 dark:text-teal-100 sm:text-3xl">{backText}</p>
+              {current.explanation && current.type !== 'slide' && (
+                <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-700 dark:text-slate-300">{current.explanation}</p>
+              )}
+            </div>
+            <p className="absolute bottom-3.5 text-[11px] font-medium text-teal-700/70 dark:text-teal-300/70">{t('flash.hint')}</p>
+          </div>
         </div>
-        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          {flipped ? t('flash.back') : t('flash.front')}
-        </p>
-        {!flipped ? (
-          <div className="space-y-4">
-            {isSafeImageUrl(current.image_url) && (
-              <img src={current.image_url!} alt="" className="mx-auto max-h-36 rounded-lg object-contain" />
-            )}
-            <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 sm:text-3xl">{current.prompt}</p>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-2xl font-bold text-indigo-800 dark:text-indigo-200 sm:text-3xl">{backText}</p>
-            {current.explanation && current.type !== 'slide' && (
-              <p className="mx-auto max-w-lg text-sm text-slate-600 dark:text-slate-300">{current.explanation}</p>
-            )}
-          </div>
-        )}
-        <p className="absolute bottom-3 text-[11px] text-slate-400">{t('flash.hint')}</p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <Button variant="outline" disabled={index === 0} onClick={() => go(-1)}>
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           {t('preview.prev')}
         </Button>
 
         <div className="flex gap-2">
-          <Button
-            variant="danger"
-            onClick={() => mark('learning')}
-          >
+          <Button variant="danger" onClick={() => mark('learning')}>
             {t('flash.stillLearning')}
           </Button>
           <Button
             onClick={() => mark('known')}
-            className="bg-emerald-700 hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+            className="bg-emerald-700 shadow-[0_3px_0_#065f46] hover:bg-emerald-600 dark:bg-emerald-500 dark:text-slate-950 dark:shadow-[0_3px_0_#047857] dark:hover:bg-emerald-400"
           >
             {t('flash.gotIt')}
           </Button>

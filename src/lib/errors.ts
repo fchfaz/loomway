@@ -14,6 +14,7 @@ const KNOWN_CODES = new Set<string>([
   'closed',
   'no_participants',
   'stale_state',
+  'powerup_used',
 ])
 
 export function errorText(error: unknown, lang: Lang = 'id'): string {

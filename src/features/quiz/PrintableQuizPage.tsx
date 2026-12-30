@@ -36,19 +36,19 @@ export function PrintableQuizPage() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
-      <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 print:hidden">
+      <div className="border-b border-[#CFE0DC] bg-[#F2F8F6] px-4 py-3 print:hidden">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-          <Link to={`/quiz/${quizId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900">
+          <Link to={`/quiz/${quizId}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-teal-800">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t('nav.backEditor')}
           </Link>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700">
+          <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-700">
             <label className="inline-flex cursor-pointer items-center gap-1.5 select-none">
               <input
                 type="checkbox"
                 checked={showKey}
                 onChange={(e) => setShowKey(e.target.checked)}
-                className="h-4 w-4 accent-indigo-700"
+                className="h-4 w-4 accent-teal-700"
               />
               <span>{t('print.showKey')}</span>
             </label>
@@ -57,7 +57,7 @@ export function PrintableQuizPage() {
                 type="checkbox"
                 checked={showExplanations}
                 onChange={(e) => setShowExplanations(e.target.checked)}
-                className="h-4 w-4 accent-indigo-700"
+                className="h-4 w-4 accent-teal-700"
               />
               <span>{t('print.showExplanations')}</span>
             </label>

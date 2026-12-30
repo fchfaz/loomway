@@ -14,7 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ReadAloudButton } from '../../components/ReadAloudButton'
-import { AppHeader, Button, Card, ErrorNote, Input, Loading, Page } from '../../components/ui'
+import { AppHeader, Button, Card, ClassroomBackdrop, ErrorNote, Input, Loading, Page } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { LanguageToggle, useI18n } from '../../lib/i18n'
 import { getSavedSoundEnabled, playCue } from '../../lib/sound'
@@ -325,7 +325,8 @@ export function PreviewPage() {
   const missedCount = gradedHistory.filter((h) => !h.isCorrect).length
 
   return (
-    <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
+    <div className="relative min-h-screen overflow-x-clip">
+      <ClassroomBackdrop />
       <AppHeader
         showTeacherNav
         action={
@@ -336,20 +337,20 @@ export function PreviewPage() {
       />
       <Page>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link to={`/quiz/${quizId}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+          <Link to={`/quiz/${quizId}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-teal-700 dark:text-slate-400 dark:hover:text-teal-300">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t('nav.backEditor')}
           </Link>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-lg bg-slate-200/70 p-0.5 dark:bg-slate-800" role="group">
+            <div className="inline-flex h-9 items-center rounded-xl border border-[#C9DBD7] bg-[#E8F1EF] p-0.5 dark:border-[#2C4B51] dark:bg-[#0F1E21]" role="group">
               {(['slides', 'flashcards', 'practice'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => switchMode(m)}
-                  className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`h-full whitespace-nowrap rounded-lg px-3 text-xs font-bold transition duration-150 ${
                     mode === m
-                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-600 dark:text-white'
+                      ? 'bg-white text-teal-800 shadow-xs dark:bg-teal-600 dark:text-white'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   }`}
                 >
@@ -404,12 +405,12 @@ export function PreviewPage() {
               </p>
             )}
             {(showAnswer || slideQ.type === 'slide') && slideQ.explanation && (
-              <div className="rounded-lg bg-indigo-50/70 px-4 py-3 text-sm text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-200">
-                {slideQ.type !== 'slide' && <p className="mb-1 text-xs font-semibold">{t('play.explanationTitle')}</p>}
+              <div className="animate-fade-in-up rounded-xl bg-teal-50/80 px-4 py-3 text-sm text-teal-950 dark:bg-teal-950/50 dark:text-teal-100">
+                {slideQ.type !== 'slide' && <p className="mb-1 text-xs font-bold">{t('play.explanationTitle')}</p>}
                 <p>{slideQ.explanation}</p>
               </div>
             )}
-            <div className="flex justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+            <div className="flex justify-between border-t border-[#E4EEEB] pt-4 dark:border-[#20393E]">
               <Button variant="outline" disabled={index === 0} onClick={() => { setIndex(index - 1); setShowAnswer(false) }}>
                 {t('preview.prev')}
               </Button>
@@ -419,29 +420,29 @@ export function PreviewPage() {
             </div>
           </Card>
         ) : stage === 'ready' ? (
-          <Card className="mx-auto max-w-2xl space-y-5 p-6 text-center">
+          <Card className="animate-card-pop mx-auto max-w-2xl space-y-5 p-8 text-center">
             <div className="space-y-1.5">
-              <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">{title}</p>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('preview.practiceStartTitle')}</h1>
+              <p className="text-xs font-bold text-teal-700 dark:text-teal-300">{title}</p>
+              <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">{t('preview.practiceStartTitle')}</h1>
               <p className="text-sm text-slate-600 dark:text-slate-400">{t('preview.practiceStartDesc')}</p>
             </div>
-            <p className="font-mono text-sm text-slate-500 tabular-nums dark:text-slate-400">
+            <p className="font-mono text-sm font-semibold text-slate-500 tabular-nums dark:text-slate-400">
               {t('dash.questionsCount', { n: questions.length })}
             </p>
-            <div className="flex flex-wrap justify-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+            <div className="flex flex-wrap justify-center gap-4 text-xs font-medium text-slate-600 dark:text-slate-300">
               <label className="inline-flex cursor-pointer items-center gap-2 select-none">
-                <input type="checkbox" checked={shuffleQuestions} onChange={(e) => setShuffleQuestions(e.target.checked)} className="h-4 w-4 rounded accent-indigo-700" />
+                <input type="checkbox" checked={shuffleQuestions} onChange={(e) => setShuffleQuestions(e.target.checked)} className="h-4 w-4 rounded accent-teal-700 dark:accent-teal-400" />
                 <Shuffle className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 <span>{t('editor.shuffleQuestions')}</span>
               </label>
               <label className="inline-flex cursor-pointer items-center gap-2 select-none">
-                <input type="checkbox" checked={shuffleOptions} onChange={(e) => setShuffleOptions(e.target.checked)} className="h-4 w-4 rounded accent-indigo-700" />
+                <input type="checkbox" checked={shuffleOptions} onChange={(e) => setShuffleOptions(e.target.checked)} className="h-4 w-4 rounded accent-teal-700 dark:accent-teal-400" />
                 <Shuffle className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 <span>{t('editor.shuffleOptions')}</span>
               </label>
             </div>
             <div className="pt-2">
-              <Button className="px-6 py-2.5 text-base" onClick={startPractice}>
+              <Button variant="amber" className="px-7 py-3 text-base font-bold" onClick={startPractice}>
                 <Play className="h-4 w-4" aria-hidden="true" />
                 {t('preview.practiceStartCta')}
               </Button>
@@ -493,7 +494,7 @@ export function PreviewPage() {
                     {t('streak.badge', { n: streak })}
                   </span>
                 )}
-                <span className="font-mono font-semibold text-indigo-700 dark:text-indigo-400">{score} pts</span>
+                <span className="font-mono font-bold text-teal-700 dark:text-teal-300">{score} pts</span>
               </span>
             </div>
 
@@ -553,7 +554,7 @@ export function PreviewPage() {
                     disabled={answered}
                     onChange={(e) => setTextInput(e.target.value)}
                     placeholder={t('play.openEndedPlaceholder')}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-xl border border-[#C9DBD7] bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-3 focus:ring-teal-500/15 dark:border-[#2C4B51] dark:bg-[#0F1E21] dark:text-slate-100"
                   />
                 ) : (
                   <Input
@@ -573,26 +574,26 @@ export function PreviewPage() {
             )}
 
             {answered && lastGain && activeQuestion.type !== 'slide' && (
-              <div className="animate-fade-in-up space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <div className={`space-y-3 border-t border-[#E4EEEB] pt-4 dark:border-[#20393E] ${lastGain.isGraded && !lastGain.isCorrect && (pickedId || pickedIds.length > 0 || textInput.trim()) ? 'animate-shake-soft' : 'animate-fade-in-up'}`}>
                 {activeQuestion.explanation && (
-                  <div className="rounded-lg bg-indigo-50/70 px-4 py-2.5 text-xs text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-200">
-                    <span className="font-semibold">{t('play.explanationTitle')}: </span>
+                  <div className="rounded-xl bg-teal-50/80 px-4 py-2.5 text-xs text-teal-950 dark:bg-teal-950/50 dark:text-teal-100">
+                    <span className="font-bold">{t('play.explanationTitle')}: </span>
                     {activeQuestion.explanation}
                   </div>
                 )}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     {!lastGain.isGraded ? (
-                      <CheckCircle2 className="h-6 w-6 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                      <CheckCircle2 className="animate-bounce-in h-7 w-7 text-teal-600 dark:text-teal-300" aria-hidden="true" />
                     ) : lastGain.isCorrect ? (
-                      <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <CheckCircle2 className="animate-bounce-in h-7 w-7 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     ) : (pickedId || pickedIds.length > 0 || textInput.trim()) ? (
-                      <XCircle className="h-6 w-6 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                      <XCircle className="animate-bounce-in h-7 w-7 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                     ) : (
-                      <Clock className="h-6 w-6 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                      <Clock className="animate-bounce-in h-7 w-7 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                     )}
                     <div>
-                      <p className="font-semibold text-slate-900 dark:text-slate-100">
+                      <p className="font-bold text-slate-900 dark:text-slate-100">
                         {activeQuestion.type === 'poll'
                           ? t('play.pollRecorded')
                           : activeQuestion.type === 'open_ended'
@@ -604,7 +605,7 @@ export function PreviewPage() {
                                 : t('play.unanswered')}
                       </p>
                       {activeQuestion.type === 'fill_blank' && !lastGain.isCorrect && activeQuestion.accepted_answers && (
-                        <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                           {t('results.correctAnswer')}: {activeQuestion.accepted_answers.join(' / ')}
                         </p>
                       )}
@@ -618,7 +619,7 @@ export function PreviewPage() {
                       )}
                     </div>
                   </div>
-                  <Button onClick={nextPracticeQuestion}>
+                  <Button variant="amber" onClick={nextPracticeQuestion}>
                     {stage === 'redemption' || currentIdx + 1 >= deck.length ? t('preview.practiceFinish') : t('preview.practiceNext')}
                   </Button>
                 </div>
@@ -627,33 +628,33 @@ export function PreviewPage() {
           </Card>
         ) : (
           <div className="mx-auto max-w-3xl space-y-5">
-            <Card className="animate-fade-in-up space-y-5 p-6 text-center">
+            <Card className="animate-card-pop space-y-5 p-7 text-center">
               <div className="space-y-1">
-                <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">{title}</p>
-                <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t('preview.practiceSummaryTitle')}</h1>
+                <p className="text-xs font-bold text-teal-700 dark:text-teal-300">{title}</p>
+                <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100">{t('preview.practiceSummaryTitle')}</h1>
                 <p className="text-sm text-slate-600 tabular-nums dark:text-slate-400">
                   {t('preview.practiceCorrectCount', { c: correctCount, t: gradedHistory.length })}
                 </p>
                 {redemptionBonus > 0 && (
-                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                  <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
                     {t('redemption.bonusEarned', { n: redemptionBonus })}
                   </p>
                 )}
               </div>
-              <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                <div className="py-3.5">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('preview.practiceScore')}</p>
-                  <p className="mt-0.5 font-mono text-2xl font-semibold text-indigo-700 tabular-nums dark:text-indigo-400">{score}</p>
+              <div className="grid grid-cols-3 divide-x divide-[#DAE7E4] rounded-2xl border border-[#DAE7E4] dark:divide-[#223B40] dark:border-[#223B40]">
+                <div className="py-4">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('preview.practiceScore')}</p>
+                  <p className="mt-0.5 font-mono text-2xl font-bold text-teal-700 tabular-nums dark:text-teal-300">{score}</p>
                 </div>
-                <div className="py-3.5">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('preview.practiceAccuracy')}</p>
-                  <p className="mt-0.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                <div className="py-4">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('preview.practiceAccuracy')}</p>
+                  <p className="mt-0.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
                     {accuracy(correctCount, gradedHistory.length)}%
                   </p>
                 </div>
-                <div className="py-3.5">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('preview.practiceBestStreak')}</p>
-                  <p className="mt-0.5 font-mono text-2xl font-semibold text-amber-700 tabular-nums dark:text-amber-400">{bestStreak}x</p>
+                <div className="py-4">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t('preview.practiceBestStreak')}</p>
+                  <p className="mt-0.5 font-mono text-2xl font-bold text-amber-600 tabular-nums dark:text-amber-400">{bestStreak}x</p>
                 </div>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
@@ -705,7 +706,7 @@ export function PreviewPage() {
                     )}
                   </div>
                   {item.isGraded && (
-                    <span className="shrink-0 font-mono text-xs font-semibold text-indigo-700 tabular-nums dark:text-indigo-400">
+                    <span className="shrink-0 font-mono text-xs font-bold text-teal-700 tabular-nums dark:text-teal-300">
                       +{item.gained}
                     </span>
                   )}

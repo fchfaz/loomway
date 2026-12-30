@@ -95,6 +95,7 @@ interface ParticipantRow {
   removed_at: string | null
   team?: string | null
   avatar?: string | null
+  used_5050?: boolean
 }
 
 interface AnswerRow {
@@ -108,6 +109,7 @@ interface AnswerRow {
   response_ms: number
   score: number
   answered_at: string
+  manually_graded?: boolean
 }
 
 interface SessionResultRow {
@@ -181,7 +183,8 @@ async function verifyPassword(password: string, stored: string | null): Promise<
   return (await hashPassword(password, salt)) === stored
 }
 
-type BroadcastHandler = () => void
+type BroadcastMessage = { event: string; payload?: unknown }
+type BroadcastHandler = (msg: BroadcastMessage) => void
 const topicHandlers = new Map<string, Set<BroadcastHandler>>()
 let bc: BroadcastChannel | null = null
 
@@ -191,16 +194,24 @@ function getBc(): BroadcastChannel | null {
     bc = new BroadcastChannel(BC_NAME)
     bc.onmessage = (event) => {
       const topic = event.data?.topic
-      if (typeof topic === 'string') topicHandlers.get(topic)?.forEach((fn) => fn())
+      const evt = typeof event.data?.event === 'string' ? event.data.event : 'changed'
+      const payload = event.data?.payload
+      if (typeof topic === 'string') {
+        topicHandlers.get(topic)?.forEach((fn) => fn({ event: evt, payload }))
+      }
     }
   }
   return bc
 }
 
+function broadcastTopic(topic: string, event: string, payload?: unknown): void {
+  topicHandlers.get(topic)?.forEach((fn) => fn({ event, payload }))
+  getBc()?.postMessage({ topic, event, payload })
+}
+
 function notifySession(sessionId: string, hostOnly = false): void {
   const topic = `session:${sessionId}${hostOnly ? ':host' : ''}`
-  topicHandlers.get(topic)?.forEach((fn) => fn())
-  getBc()?.postMessage({ topic })
+  broadcastTopic(topic, 'changed')
 }
 
 function makeSession(user: LocalUser): Session {
@@ -241,7 +252,11 @@ function standings(db: LocalDb, sessionId: string) {
     )
     .sort((a, b) => a.position - b.position)
   const closedIds = new Set(closedQuestions.map((q) => q.id))
-  const gradedQuestions = closedQuestions.filter((q) => isGradedType(q.type))
+  const gradedQuestions = closedQuestions.filter(
+    (q) =>
+      isGradedType(q.type) ||
+      (q.type === 'open_ended' && db.answers.some((a) => a.session_question_id === q.id && a.manually_graded)),
+  )
   const gradedIds = new Set(gradedQuestions.map((q) => q.id))
 
   const totals = db.participants
@@ -296,18 +311,7 @@ function standings(db: LocalDb, sessionId: string) {
   })
 }
 
-function finishSession(db: LocalDb, sessionId: string): void {
-  const s = db.game_sessions.find((g) => g.id === sessionId)
-  if (!s || s.status === 'finished') return
-  const nowMs = Date.now()
-  for (const q of db.session_questions) {
-    if (q.session_id === sessionId && q.opened_at && Date.parse(q.opened_at) > nowMs) {
-      q.opened_at = null
-    }
-  }
-  s.status = 'finished'
-  s.finished_at = new Date(nowMs).toISOString()
-  s.state_version += 1
+function recomputeSessionResults(db: LocalDb, sessionId: string): void {
   db.session_results = db.session_results.filter((r) => r.session_id !== sessionId)
   for (const row of standings(db, sessionId)) {
     db.session_results.push({
@@ -320,6 +324,21 @@ function finishSession(db: LocalDb, sessionId: string): void {
       unanswered_count: row.unanswered_count,
     })
   }
+}
+
+function finishSession(db: LocalDb, sessionId: string): void {
+  const s = db.game_sessions.find((g) => g.id === sessionId)
+  if (!s || s.status === 'finished') return
+  const nowMs = Date.now()
+  for (const q of db.session_questions) {
+    if (q.session_id === sessionId && q.opened_at && Date.parse(q.opened_at) > nowMs) {
+      q.opened_at = null
+    }
+  }
+  s.status = 'finished'
+  s.finished_at = new Date(nowMs).toISOString()
+  s.state_version += 1
+  recomputeSessionResults(db, sessionId)
 }
 
 function openQuestion(db: LocalDb, sessionId: string, position: number): void {
@@ -508,6 +527,7 @@ class LocalQueryBuilder implements PromiseLike<QueryResult> {
           position: q.position,
           type: q.type,
           prompt: q.prompt,
+          points: q.points,
           options: q.options,
           correct_option_id: q.correct_option_id,
           correct_option_ids: q.correct_option_ids ?? (q.correct_option_id ? [q.correct_option_id] : []),
@@ -525,6 +545,7 @@ class LocalQueryBuilder implements PromiseLike<QueryResult> {
                 is_correct: a.is_correct,
                 response_ms: a.response_ms,
                 score: a.score,
+                manually_graded: Boolean(a.manually_graded),
                 participants: { removed_at: p?.removed_at ?? null },
               }
             }),
@@ -942,6 +963,7 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
           avatar: participant.avatar ?? null,
           answered_total: myAnswers.length,
           self_paced_done: false,
+          used_5050: Boolean(participant.used_5050),
           answer_option_id: null,
           answer_option_ids: null,
           text_answer: null,
@@ -1190,6 +1212,51 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
       return { data: null, error: null }
     }
 
+    if (fn === 'use_powerup_5050') {
+      if (!user) return fail('removed')
+      const questionId = String(args.p_session_question_id ?? '')
+      const q = db.session_questions.find((item) => item.id === questionId)
+      if (!q) return fail('not_allowed')
+      const s = db.game_sessions.find((g) => g.id === q.session_id)
+      if (!s) return fail('not_allowed')
+      if (s.allow_powerups === false || s.mode === 'test') return fail('not_allowed')
+      const p = db.participants.find((item) => item.session_id === s.id && item.user_id === user.id && item.removed_at === null)
+      if (!p) return fail('removed')
+      if (p.used_5050) return fail('powerup_used')
+      const selfPaced = isSelfMode(s.mode)
+      if (s.status !== 'question' || (!selfPaced && s.current_position !== q.position)) return fail('closed')
+      if (q.type !== 'multiple_choice' || q.options.length < 4 || !q.correct_option_id) return fail('invalid_options')
+
+      const wrongIds = q.options.filter((o) => o.id !== q.correct_option_id).map((o) => o.id)
+      const toHide = shuffleArray(wrongIds).slice(0, 2)
+      p.used_5050 = true
+      saveDb(db)
+      return { data: toHide, error: null }
+    }
+
+    if (fn === 'grade_open_ended') {
+      if (!isTeacher || !user) return fail('not_allowed')
+      const questionId = String(args.p_session_question_id ?? '')
+      const participantId = String(args.p_participant_id ?? '')
+      const isCorrect = Boolean(args.p_is_correct)
+      const q = db.session_questions.find((item) => item.id === questionId && item.type === 'open_ended')
+      if (!q) return fail('not_allowed')
+      const s = db.game_sessions.find((g) => g.id === q.session_id && g.host_id === user.id)
+      if (!s) return fail('not_allowed')
+      const ans = db.answers.find((a) => a.session_question_id === q.id && a.participant_id === participantId)
+      if (!ans) return fail('not_allowed')
+
+      ans.is_correct = isCorrect
+      ans.score = isCorrect ? Math.max(0, q.points) : 0
+      ans.manually_graded = true
+      if (s.status === 'finished') {
+        recomputeSessionResults(db, s.id)
+      }
+      saveDb(db)
+      notifySession(s.id, false)
+      return { data: { is_correct: ans.is_correct, score: ans.score }, error: null }
+    }
+
     return fail('not_allowed')
   }
 
@@ -1278,13 +1345,19 @@ export function createLocalSupabaseClient(storageKey: string): SupabaseClient {
       getBc()
       const entries: { topic: string; handler: BroadcastHandler }[] = []
       const ch = {
-        on(_type: string, _filter: { event?: string }, cb: () => void) {
-          const handler = () => cb()
+        on(_type: string, filter: { event?: string }, cb: (msg: BroadcastMessage) => void) {
+          const handler: BroadcastHandler = (msg) => {
+            if (!filter?.event || filter.event === msg.event) cb(msg)
+          }
           let set = topicHandlers.get(topic)
           if (!set) { set = new Set(); topicHandlers.set(topic, set) }
           set.add(handler)
           entries.push({ topic, handler })
           return ch
+        },
+        async send(args: { type: string; event: string; payload?: unknown }) {
+          broadcastTopic(topic, args.event, args.payload)
+          return 'ok'
         },
         subscribe(statusCb?: (status: string) => void) {
           window.setTimeout(() => statusCb?.('SUBSCRIBED'), 0)

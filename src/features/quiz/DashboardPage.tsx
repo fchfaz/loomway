@@ -1,7 +1,8 @@
-import { BookOpen, Copy, Download, Play, Plus, Printer, Search, Tag, Trash2, Upload, X } from 'lucide-react'
+import { BookOpen, Copy, Download, LayoutGrid, Play, Plus, Printer, Search, Sparkles, Tag, Trash2, Upload, Users, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AppHeader, Button, buttonClass, Card, ErrorNote, Input, Loading, Page, Select, SuccessNote } from '../../components/ui'
+import emptyStudioImg from '../../assets/images/empty_quiz_studio_1798612202194.jpg'
+import { ActionMenu, AppHeader, Button, buttonClass, Card, ClassroomBackdrop, ConfirmDialog, ErrorNote, Input, Loading, Page, Select, SuccessNote } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { LanguageToggle, useI18n } from '../../lib/i18n'
 import { teacherClient as db } from '../../lib/supabase'
@@ -20,6 +21,15 @@ import { duplicateQuiz, exportQuizAsJson, importQuizFromJson } from './quizIO'
 import { importQuizTemplate, QUIZ_TEMPLATES, type QuizTemplate } from './templates'
 
 interface SessionRow { id: string; quiz_title: string; status: Status; created_at: string }
+
+const TEMPLATE_ACCENTS = [
+  'text-teal-700 dark:text-teal-300',
+  'text-sky-700 dark:text-sky-300',
+  'text-amber-700 dark:text-amber-300',
+  'text-rose-700 dark:text-rose-300',
+  'text-violet-700 dark:text-violet-300',
+  'text-emerald-700 dark:text-emerald-300',
+]
 
 export function DashboardPage() {
   const navigate = useNavigate()
@@ -48,6 +58,7 @@ export function DashboardPage() {
   const [templateCategoryFilter, setTemplateCategoryFilter] = useState<CategoryTag | 'ALL'>('ALL')
   const [previewId, setPreviewId] = useState<string | null>(null)
   const [importingId, setImportingId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Quiz | null>(null)
 
   const load = useCallback(async () => {
     const [q, s] = await Promise.all([
@@ -69,8 +80,10 @@ export function DashboardPage() {
     else navigate(`/quiz/${data.id}`)
   }
 
-  async function remove(quiz: Quiz) {
-    if (!window.confirm(t('dash.confirmDeleteQuiz', { title: quiz.title }))) return
+  async function confirmRemove() {
+    const quiz = deleteTarget
+    if (!quiz) return
+    setDeleteTarget(null)
     const { error } = await db.from('quizzes').delete().eq('id', quiz.id)
     if (error) setError(errorText(error, lang))
     else await load()
@@ -174,7 +187,8 @@ export function DashboardPage() {
   const templateFilterActive = templateLevelFilter !== 'ALL' || templateCategoryFilter !== 'ALL' || normalizedQuery.length > 0
 
   return (
-    <div className="min-h-screen bg-[#F6F7FB] dark:bg-slate-950">
+    <div className="relative min-h-screen overflow-x-clip">
+      <ClassroomBackdrop />
       <AppHeader
         showTeacherNav
         action={
@@ -185,9 +199,9 @@ export function DashboardPage() {
       />
 
       <Page>
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="animate-fade-in-up flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100">{t('dash.title')}</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-4xl">{t('dash.title')}</h1>
             <p className="text-sm text-slate-600 dark:text-slate-400">{t('dash.subtitle')}</p>
           </div>
           <div className="flex items-center gap-2">
@@ -210,28 +224,43 @@ export function DashboardPage() {
         <ErrorNote message={error} />
         <SuccessNote message={notice} />
 
-        <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-          <div className="px-4 py-3.5 sm:px-5">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('dash.metricQuizzes')}</p>
-            <p className="mt-0.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-              {quizzes ? quizzes.length : '—'}
-            </p>
+        <div className="animate-card-pop loomway-surface grid grid-cols-3 divide-x divide-[#DAE7E4] overflow-hidden rounded-2xl border dark:divide-[#223B40]">
+          <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300 sm:inline-flex">
+              <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{t('dash.metricQuizzes')}</p>
+              <p className="mt-0.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                {quizzes ? quizzes.length : '—'}
+              </p>
+            </div>
           </div>
-          <div className="px-4 py-3.5 sm:px-5">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('dash.metricTemplates')}</p>
-            <p className="mt-0.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-              {QUIZ_TEMPLATES.length}
-            </p>
+          <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 sm:inline-flex">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{t('dash.metricTemplates')}</p>
+              <p className="mt-0.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                {QUIZ_TEMPLATES.length}
+              </p>
+            </div>
           </div>
-          <div className="px-4 py-3.5 sm:px-5">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('dash.metricSessions')}</p>
-            <p className="mt-0.5 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-              {sessions.length}
-            </p>
+          <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+            <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300 sm:inline-flex">
+              <Users className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{t('dash.metricSessions')}</p>
+              <p className="mt-0.5 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                {sessions.length}
+              </p>
+            </div>
           </div>
         </div>
 
-        <Card className="p-4">
+        <Card className="p-4 sm:p-5">
           <form onSubmit={create} className="flex flex-wrap gap-2.5">
             <Input
               name="title"
@@ -282,17 +311,20 @@ export function DashboardPage() {
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label={t('dash.clearSearch')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-teal-50 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <section className="space-y-3">
+        <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-              {t('dash.myQuizzes')} <span className="font-mono text-base font-normal text-slate-500 tabular-nums dark:text-slate-400">({filteredQuizzes.length})</span>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              {t('dash.myQuizzes')}{' '}
+              <span className="font-mono text-base font-medium text-teal-700 tabular-nums dark:text-teal-300">
+                ({filteredQuizzes.length})
+              </span>
             </h2>
             {quizzes && quizzes.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
@@ -331,8 +363,19 @@ export function DashboardPage() {
           {!quizzes ? (
             <Loading />
           ) : quizzes.length === 0 ? (
-            <Card>
-              <p className="text-sm text-slate-600 dark:text-slate-400">{t('dash.emptyQuizzes')}</p>
+            <Card className="flex flex-col items-center gap-5 py-10 text-center sm:flex-row sm:text-left">
+              <div className="w-44 shrink-0 overflow-hidden rounded-2xl border border-[#D4E4E0] bg-[#EDF5F3] p-1.5 dark:border-[#244147] dark:bg-[#13262A]">
+                <img
+                  src={emptyStudioImg}
+                  alt={t('dash.myQuizzes')}
+                  referrerPolicy="no-referrer"
+                  className="animate-float-gentle aspect-[4/3] w-full rounded-xl object-cover"
+                />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t('dash.myQuizzes')}</h3>
+                <p className="max-w-md text-sm leading-relaxed text-slate-600 dark:text-slate-400">{t('dash.emptyQuizzes')}</p>
+              </div>
             </Card>
           ) : filteredQuizzes.length === 0 ? (
             <Card className="flex flex-wrap items-center justify-between gap-3">
@@ -345,8 +388,8 @@ export function DashboardPage() {
               </Button>
             </Card>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {filteredQuizzes.map(({ quiz, meta }) => {
+            <div className="grid gap-4 md:grid-cols-2">
+              {filteredQuizzes.map(({ quiz, meta }, idx) => {
                 const editingTags = editingTagId === quiz.id
                 const isBusy = busyQuizId === quiz.id
                 const metaParts = [
@@ -355,21 +398,27 @@ export function DashboardPage() {
                 ].filter(Boolean)
 
                 return (
-                  <Card key={quiz.id} className="flex flex-col justify-between space-y-4">
-                    <div className="space-y-1">
+                  <Card
+                    key={quiz.id}
+                    className="loomway-card-interactive animate-card-pop flex flex-col justify-between space-y-4"
+                  >
+                    <div
+                      className="space-y-1.5"
+                      style={{ animationDelay: `${Math.min(idx, 6) * 45}ms` }}
+                    >
                       {metaParts.length > 0 && (
-                        <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">
+                        <p className={`text-xs font-bold tracking-wide ${TEMPLATE_ACCENTS[idx % TEMPLATE_ACCENTS.length]}`}>
                           {metaParts.join(' · ')}
                         </p>
                       )}
-                      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{quiz.title}</h3>
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{quiz.title}</h3>
                       {meta.cleanDescription && (
-                        <p className="text-sm text-slate-600 dark:text-slate-400">{meta.cleanDescription}</p>
+                        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">{meta.cleanDescription}</p>
                       )}
                     </div>
 
                     {editingTags && (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <div className="animate-fade-in-up flex flex-wrap items-center gap-2 border-t border-[#E2ECE9] pt-3 dark:border-[#223B40]">
                         <Select
                           aria-label={t('editor.level')}
                           value={editLevel}
@@ -399,64 +448,54 @@ export function DashboardPage() {
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                      <Link to={`/quiz/${quiz.id}`} className={buttonClass('primary')}>
-                        {t('nav.edit')}
-                      </Link>
-                      <Link to={`/quiz/${quiz.id}/preview?mode=practice`} className={buttonClass('outline')}>
-                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t('dash.practiceButton')}
-                      </Link>
-                      <Link
-                        to={`/quiz/${quiz.id}/preview?mode=flashcards`}
-                        className={buttonClass('outline')}
-                        aria-label={t('editor.flashcards')}
-                        title={t('editor.flashcards')}
-                      >
-                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                      <Link
-                        to={`/quiz/${quiz.id}/print`}
-                        className={buttonClass('outline')}
-                        aria-label={t('editor.printWorksheet')}
-                        title={t('editor.printWorksheet')}
-                      >
-                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                      <Button
-                        variant="outline"
-                        onClick={() => (editingTags ? setEditingTagId(null) : openTagEditor(quiz))}
-                      >
-                        <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-                        {editingTags ? t('dash.closeTagButton') : t('dash.tagButton')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={isBusy}
-                        aria-label={t('nav.duplicate')}
-                        title={t('nav.duplicate')}
-                        onClick={() => void handleDuplicate(quiz)}
-                      >
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={isBusy}
-                        aria-label={t('nav.exportJson')}
-                        title={t('nav.exportJson')}
-                        onClick={() => void handleExport(quiz)}
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        variant="danger"
-                        className="ml-auto"
-                        aria-label={t('nav.delete')}
-                        title={t('nav.delete')}
-                        onClick={() => void remove(quiz)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
+                    <div className="flex items-center justify-between gap-2 border-t border-[#E2ECE9] pt-3.5 dark:border-[#223B40]">
+                      <div className="flex items-center gap-2">
+                        <Link to={`/quiz/${quiz.id}`} className={buttonClass('primary')}>
+                          {t('nav.edit')}
+                        </Link>
+                        <Link to={`/quiz/${quiz.id}/preview?mode=practice`} className={buttonClass('outline')}>
+                          <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t('dash.practiceButton')}
+                        </Link>
+                      </div>
+                      <ActionMenu
+                        label={t('nav.more')}
+                        items={[
+                          {
+                            label: t('editor.flashcards'),
+                            icon: <BookOpen className="h-4 w-4" aria-hidden="true" />,
+                            to: `/quiz/${quiz.id}/preview?mode=flashcards`,
+                          },
+                          {
+                            label: t('editor.printWorksheet'),
+                            icon: <Printer className="h-4 w-4" aria-hidden="true" />,
+                            to: `/quiz/${quiz.id}/print`,
+                          },
+                          {
+                            label: editingTags ? t('dash.closeTagButton') : t('dash.tagButton'),
+                            icon: <Tag className="h-4 w-4" aria-hidden="true" />,
+                            onClick: () => (editingTags ? setEditingTagId(null) : openTagEditor(quiz)),
+                          },
+                          {
+                            label: t('nav.duplicate'),
+                            icon: <Copy className="h-4 w-4" aria-hidden="true" />,
+                            disabled: isBusy,
+                            onClick: () => void handleDuplicate(quiz),
+                          },
+                          {
+                            label: t('nav.exportJson'),
+                            icon: <Download className="h-4 w-4" aria-hidden="true" />,
+                            disabled: isBusy,
+                            onClick: () => void handleExport(quiz),
+                          },
+                          {
+                            label: t('nav.delete'),
+                            icon: <Trash2 className="h-4 w-4" aria-hidden="true" />,
+                            danger: true,
+                            onClick: () => setDeleteTarget(quiz),
+                          },
+                        ]}
+                      />
                     </div>
                   </Card>
                 )
@@ -465,10 +504,10 @@ export function DashboardPage() {
           )}
         </section>
 
-        <section className="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800">
+        <section className="space-y-4 border-t border-[#D3E3DF] pt-7 dark:border-[#213B40]">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="space-y-0.5">
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{t('dash.templatesTitle')}</h2>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t('dash.templatesTitle')}</h2>
               <p className="text-sm text-slate-600 dark:text-slate-400">{t('dash.templatesSubtitle')}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -514,24 +553,24 @@ export function DashboardPage() {
               </Button>
             </Card>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleTemplates.map((template) => {
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visibleTemplates.map((template, idx) => {
                 const expanded = previewId === template.id
                 const busy = importingId === template.id
                 return (
-                  <Card key={template.id} className="flex flex-col justify-between space-y-4">
+                  <Card key={template.id} className="loomway-card-interactive animate-card-pop flex flex-col justify-between space-y-4">
                     <div className="space-y-1.5">
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      <p className={`text-xs font-bold tracking-wide tabular-nums ${TEMPLATE_ACCENTS[idx % TEMPLATE_ACCENTS.length]}`}>
                         {formatLevelLabel(template.level)} · {template.category} · {t('dash.questionsCount', { n: template.questions.length })}
                       </p>
-                      <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">{template.title}</h3>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">{template.description}</p>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{template.title}</h3>
+                      <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">{template.description}</p>
                     </div>
                     {expanded && (
-                      <ol className="space-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
-                        {template.questions.map((q, idx) => (
-                          <li key={idx}>
-                            <span className="font-mono font-medium text-slate-500 tabular-nums dark:text-slate-400">{idx + 1}.</span>{' '}
+                      <ol className="animate-fade-in-up space-y-1.5 border-t border-[#E2ECE9] pt-3 text-xs text-slate-700 dark:border-[#223B40] dark:text-slate-300">
+                        {template.questions.map((q, qIdx) => (
+                          <li key={qIdx}>
+                            <span className="font-mono font-semibold text-teal-700 tabular-nums dark:text-teal-300">{qIdx + 1}.</span>{' '}
                             {q.prompt}
                           </li>
                         ))}
@@ -560,15 +599,18 @@ export function DashboardPage() {
         </section>
 
         {sessions.length > 0 && (
-          <section className="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100">{t('dash.sessionsTitle')}</h2>
-            <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+          <section className="space-y-3 border-t border-[#D3E3DF] pt-7 dark:border-[#213B40]">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{t('dash.sessionsTitle')}</h2>
+            <div className="loomway-surface divide-y divide-[#E2ECE9] overflow-hidden rounded-2xl border dark:divide-[#223B40]">
               {sessions.map((s) => (
-                <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition hover:bg-teal-50/40 dark:hover:bg-[#172C30]">
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-slate-900 dark:text-slate-100">{s.quiz_title}</p>
-                    <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                      {s.status === 'finished' ? t('dash.sessionFinished') : t('dash.sessionActive')} ·{' '}
+                    <p className="truncate font-bold text-slate-900 dark:text-slate-100">{s.quiz_title}</p>
+                    <p className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                      <span className={s.status === 'finished' ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+                        {s.status === 'finished' ? t('dash.sessionFinished') : t('dash.sessionActive')}
+                      </span>
+                      {' · '}
                       {new Date(s.created_at).toLocaleString(lang === 'en' ? 'en-US' : 'id-ID')}
                     </p>
                   </div>
@@ -584,6 +626,15 @@ export function DashboardPage() {
           </section>
         )}
       </Page>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={t('editor.confirmDeleteQuizTitle')}
+        description={t('dash.confirmDeleteQuiz', { title: deleteTarget?.title ?? '' })}
+        confirmLabel={t('nav.delete')}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void confirmRemove()}
+      />
     </div>
   )
 }

@@ -122,6 +122,13 @@ export interface SessionState {
     streak_bonus?: number
     answered_total?: number
     self_paced_done?: boolean
+    used_5050?: boolean
     review?: SelfReviewItem[]
   }
+}
+
+export interface LiveReaction {
+  id: string
+  emoji: string
+  nickname: string
 }

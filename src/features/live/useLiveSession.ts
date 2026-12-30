@@ -2,16 +2,22 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorCode, errorText } from '../../lib/errors'
 import { remainingMs } from '../../lib/time'
-import type { SessionState } from '../../lib/types'
+import type { LiveReaction, SessionState } from '../../lib/types'
 
 export interface Snapshot { state: SessionState; receivedAt: number }
+
+const MAX_REACTIONS = 8
+const REACTION_TTL_MS = 2600
 
 /** Database adalah sumber kebenaran; pesan Realtime hanya sinyal untuk mengambil snapshot baru. */
 export function useLiveSession(client: SupabaseClient, sessionId: string, isHost: boolean) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [removed, setRemoved] = useState(false)
+  const [reactions, setReactions] = useState<LiveReaction[]>([])
   const latest = useRef(0)
+  const hostChannelRef = useRef<ReturnType<SupabaseClient['channel']> | null>(null)
+  const reactionTimersRef = useRef<number[]>([])
 
   const refetch = useCallback(async () => {
     const request = ++latest.current
@@ -34,9 +40,30 @@ export function useLiveSession(client: SupabaseClient, sessionId: string, isHost
     void client.realtime.setAuth().then(() => {
       if (cancelled) return
       for (const topic of topics) {
-        channels.push(client.channel(topic, { config: { private: true } })
+        const ch = client.channel(topic, { config: { private: true } })
           .on('broadcast', { event: 'changed' }, () => void refetch())
-          .subscribe((status) => { if (status === 'SUBSCRIBED') void refetch() }))
+        if (isHost && topic.endsWith(':host')) {
+          ch.on('broadcast', { event: 'reaction' }, (msg) => {
+            const payload = (msg as { payload?: { emoji?: unknown; nickname?: unknown } })?.payload
+            const emoji = typeof payload?.emoji === 'string' ? payload.emoji : ''
+            const nickname = typeof payload?.nickname === 'string' ? payload.nickname.slice(0, 20) : ''
+            if (!emoji) return
+            const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+            setReactions((prev) => [...prev.slice(-(MAX_REACTIONS - 1)), { id, emoji, nickname }])
+            const timer = window.setTimeout(() => {
+              setReactions((prev) => prev.filter((item) => item.id !== id))
+            }, REACTION_TTL_MS)
+            reactionTimersRef.current.push(timer)
+          })
+        }
+        ch.subscribe((status) => { if (status === 'SUBSCRIBED') void refetch() })
+        channels.push(ch)
+      }
+      if (!isHost) {
+        const reactCh = client.channel(`session:${sessionId}:host`, { config: { private: true } })
+        reactCh.subscribe()
+        hostChannelRef.current = reactCh
+        channels.push(reactCh)
       }
     })
     const poll = window.setInterval(() => void refetch(), 10_000)
@@ -44,11 +71,24 @@ export function useLiveSession(client: SupabaseClient, sessionId: string, isHost
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       cancelled = true
+      hostChannelRef.current = null
       window.clearInterval(poll)
       document.removeEventListener('visibilitychange', onVisible)
+      reactionTimersRef.current.forEach((timer) => window.clearTimeout(timer))
+      reactionTimersRef.current = []
       channels.forEach((c) => void client.removeChannel(c))
     }
   }, [client, sessionId, isHost, refetch])
+
+  const sendReaction = useCallback((emoji: string, nickname: string) => {
+    const ch = hostChannelRef.current
+    if (!ch) return
+    void ch.send({
+      type: 'broadcast',
+      event: 'reaction',
+      payload: { emoji, nickname: nickname.slice(0, 20) },
+    })
+  }, [])
 
   // Ambil soal begitu hitung mundur selesai (server baru mengirimnya saat itu).
   useEffect(() => {
@@ -59,7 +99,7 @@ export function useLiveSession(client: SupabaseClient, sessionId: string, isHost
     return () => window.clearTimeout(timer)
   }, [snapshot, refetch])
 
-  return { snapshot, error, removed, refetch }
+  return { snapshot, error, removed, refetch, reactions, sendReaction }
 }
 
 /** Sisa milidetik menuju waktu server `target`; diperbarui 4x per detik. */

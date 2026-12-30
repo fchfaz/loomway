@@ -116,12 +116,12 @@ export function TeleportPanel({
   }
 
   return (
-    <Card className="animate-fade-in-up space-y-4 border-indigo-200 dark:border-indigo-900/60">
+    <Card className="animate-card-pop space-y-4 border-teal-300/70 dark:border-teal-800/70">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-700 dark:text-indigo-400" aria-hidden="true" />
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">{t('teleport.title')}</h2>
+            <Sparkles className="h-4 w-4 text-teal-700 dark:text-teal-300" aria-hidden="true" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t('teleport.title')}</h2>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400">{t('teleport.desc')}</p>
         </div>

@@ -15,8 +15,8 @@ export function QrJoinCard({ pin }: { pin: string }) {
     void QRCode.toString(joinUrl, {
       type: 'svg',
       margin: 1,
-      width: 196,
-      color: { dark: '#0F172A', light: '#FFFFFF' },
+      width: 204,
+      color: { dark: '#0F2A2E', light: '#FFFFFF' },
     }).then((markup) => {
       if (active) setSvgMarkup(markup)
     })
@@ -36,8 +36,8 @@ export function QrJoinCard({ pin }: { pin: string }) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:text-left">
-      <div className="flex h-44 w-44 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2">
+    <div className="loomway-surface animate-card-pop flex flex-col items-center gap-5 rounded-2xl border p-6 text-center sm:flex-row sm:text-left">
+      <div className="flex h-48 w-48 shrink-0 items-center justify-center rounded-2xl border border-[#C9DBD7] bg-white p-2.5 shadow-sm">
         {svgMarkup ? (
           <img
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`}
@@ -45,21 +45,21 @@ export function QrJoinCard({ pin }: { pin: string }) {
             className="h-full w-full"
           />
         ) : (
-          <span className="text-xs text-slate-400">QR</span>
+          <span className="text-xs font-semibold text-slate-400">QR</span>
         )}
       </div>
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           {t('host.scanPrompt')}{' '}
-          <strong className="font-semibold text-slate-900 dark:text-slate-100">{window.location.host}/join</strong>{' '}
+          <strong className="font-bold text-slate-900 dark:text-slate-100">{window.location.host}/join</strong>{' '}
           {t('host.joinUrlHint')}
         </p>
-        <p className="font-mono text-4xl font-semibold tracking-[0.2em] text-indigo-700 tabular-nums dark:text-indigo-400 sm:text-5xl">
+        <p className="font-mono text-4xl font-bold tracking-[0.2em] text-teal-700 tabular-nums dark:text-teal-300 sm:text-5xl">
           {pin}
         </p>
         <div className="flex flex-wrap justify-center gap-2 pt-1 sm:justify-start">
           <Button variant="outline" onClick={() => void copy()}>
-            {copied ? <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> : <Copy className="h-4 w-4" />}
+            {copied ? <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> : <Copy className="h-4 w-4" />}
             {copied ? t('nav.copied') : t('nav.copyLink')}
           </Button>
         </div>

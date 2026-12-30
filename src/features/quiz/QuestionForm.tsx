@@ -1,10 +1,10 @@
 import { Plus, Trash2 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { Button, Card, ErrorNote, Input, Select } from '../../components/ui'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Button, Card, ErrorNote, Input, Select, SuccessNote } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { useI18n } from '../../lib/i18n'
 import type { Question, QuestionType } from '../../lib/types'
-import { parseAcceptedAnswers } from '../live/grading'
+import { isSafeImageUrl, parseAcceptedAnswers } from '../live/grading'
 import { saveQuestionRpc } from './queries'
 import { questionSchema, type QuestionDraft } from './schema'
 
@@ -22,8 +22,12 @@ export function questionTypeLabel(type: QuestionType, t: (k: never) => string): 
   }
 }
 
-export function QuestionForm({ quizId, question, onDone, onCancel }: {
-  quizId: string; question: Question | null; onDone: () => void; onCancel: () => void
+export function QuestionForm({ quizId, question, onDone, onSavedAndContinue, onCancel }: {
+  quizId: string
+  question: Question | null
+  onDone: () => void
+  onSavedAndContinue?: () => void
+  onCancel: () => void
 }) {
   const { t, lang } = useI18n()
   const defaultOptions = (type: QuestionType): QuestionDraft['options'] => {
@@ -68,8 +72,14 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
       })
   const [acceptedRaw, setAcceptedRaw] = useState<string>(() => (question?.accepted_answers ?? []).join(' | '))
   const [error, setError] = useState<string | null>(null)
+  const [savedNotice, setSavedNotice] = useState<string | null>(null)
+  const [imgError, setImgError] = useState(false)
   const [busy, setBusy] = useState(false)
   const set = (patch: Partial<QuestionDraft>) => setDraft((d) => ({ ...d, ...patch }))
+
+  useEffect(() => {
+    setImgError(false)
+  }, [draft.image_url])
 
   const usesOptions =
     draft.type === 'multiple_choice' ||
@@ -78,8 +88,8 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
     draft.type === 'poll'
   const isUngraded = draft.type === 'poll' || draft.type === 'open_ended' || draft.type === 'slide'
 
-  async function save(event: FormEvent) {
-    event.preventDefault()
+  async function save(event?: FormEvent, keepOpen = false) {
+    event?.preventDefault()
     const payload: QuestionDraft = {
       ...draft,
       points: isUngraded ? 0 : draft.points,
@@ -91,10 +101,26 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
     const parsed = questionSchema.safeParse(payload)
     if (!parsed.success) return setError(parsed.error.issues[0].message)
 
-    setBusy(true); setError(null)
+    setBusy(true); setError(null); setSavedNotice(null)
     try {
       await saveQuestionRpc(quizId, question?.id ?? null, parsed.data)
-      onDone()
+      if (keepOpen && !question) {
+        setDraft((d) => ({
+          type: d.type,
+          prompt: '',
+          time_limit_s: d.time_limit_s,
+          points: d.points,
+          explanation: '',
+          image_url: '',
+          accepted_answers: [],
+          options: defaultOptions(d.type),
+        }))
+        setAcceptedRaw('')
+        setSavedNotice(t('editor.savedNext'))
+        onSavedAndContinue?.()
+      } else {
+        onDone()
+      }
     } catch (e) {
       setError(errorText(e, lang))
     } finally {
@@ -157,7 +183,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
         </div>
 
         {draft.type !== 'slide' && (
-          <div className="grid gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-xl border border-[#D4E4E0] bg-[#F2F8F6] p-3.5 dark:border-[#244147] dark:bg-[#0F1E21] sm:grid-cols-2">
             <div className="space-y-1.5">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t('editor.timePresets')}</p>
               <div className="flex flex-wrap gap-1.5">
@@ -166,10 +192,10 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
                     key={sec}
                     type="button"
                     onClick={() => set({ time_limit_s: sec })}
-                    className={`whitespace-nowrap rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition ${
+                    className={`tactile-btn whitespace-nowrap rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums ${
                       draft.time_limit_s === sec
-                        ? 'bg-indigo-700 text-white dark:bg-indigo-600'
-                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
+                        ? 'bg-teal-700 text-white dark:bg-teal-500 dark:text-slate-950'
+                        : 'border border-[#C9DBD7] bg-white text-slate-700 hover:bg-teal-50/70 dark:border-[#2C4B51] dark:bg-[#122225] dark:text-slate-300 dark:hover:bg-[#183034]'
                     }`}
                   >
                     {sec}s
@@ -186,10 +212,10 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
                       key={pts}
                       type="button"
                       onClick={() => set({ points: pts })}
-                      className={`whitespace-nowrap rounded-md px-2.5 py-1 font-mono text-xs font-medium tabular-nums transition ${
+                      className={`tactile-btn whitespace-nowrap rounded-lg px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums ${
                         draft.points === pts
-                          ? 'bg-indigo-700 text-white dark:bg-indigo-600'
-                          : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700'
+                          ? 'bg-teal-700 text-white dark:bg-teal-500 dark:text-slate-950'
+                          : 'border border-[#C9DBD7] bg-white text-slate-700 hover:bg-teal-50/70 dark:border-[#2C4B51] dark:bg-[#122225] dark:text-slate-300 dark:hover:bg-[#183034]'
                       }`}
                     >
                       {pts}
@@ -208,20 +234,34 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
             maxLength={1000}
             value={draft.prompt}
             onChange={(e) => set({ prompt: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-500"
+            className="w-full rounded-xl border border-[#C9DBD7] bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-teal-600 focus:outline-none focus:ring-3 focus:ring-teal-500/15 dark:border-[#2C4B51] dark:bg-[#0F1E21] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
           />
         </label>
 
-        <label className="block space-y-1 text-sm font-medium text-slate-700 dark:text-slate-300">
-          <span>{t('editor.imageUrl')}</span>
-          <Input
-            type="url"
-            value={draft.image_url ?? ''}
-            placeholder={t('editor.imageUrlPlaceholder')}
-            maxLength={1000}
-            onChange={(e) => set({ image_url: e.target.value })}
-          />
-        </label>
+        <div className="space-y-2">
+          <label className="block space-y-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+            <span>{t('editor.imageUrl')}</span>
+            <Input
+              type="url"
+              value={draft.image_url ?? ''}
+              placeholder={t('editor.imageUrlPlaceholder')}
+              maxLength={1000}
+              onChange={(e) => set({ image_url: e.target.value })}
+            />
+          </label>
+          {isSafeImageUrl(draft.image_url) && (
+            imgError ? (
+              <p className="text-xs text-rose-600 dark:text-rose-400">{t('editor.imagePreviewError')}</p>
+            ) : (
+              <img
+                src={draft.image_url!.trim()}
+                alt={t('editor.imagePreviewAlt')}
+                onError={() => setImgError(true)}
+                className="max-h-44 rounded-lg border border-slate-200 object-contain dark:border-slate-700"
+              />
+            )
+          )}
+        </div>
 
         {draft.type === 'open_ended' && (
           <p className="rounded-lg bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
@@ -230,7 +270,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
         )}
 
         {draft.type === 'slide' && (
-          <p className="rounded-lg bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+          <p className="rounded-xl bg-teal-50 px-3.5 py-2.5 text-xs text-teal-900 dark:bg-teal-950/50 dark:text-teal-200">
             {t('editor.slideNote')}
           </p>
         )}
@@ -263,7 +303,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
                 {draft.type === 'multi_select' ? (
                   <input
                     type="checkbox"
-                    className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
+                    className="h-4 w-4 rounded accent-teal-700 dark:accent-teal-400"
                     checked={option.is_correct}
                     aria-label={t('editor.optionCorrectAria', { n: i + 1 })}
                     onChange={(e) =>
@@ -276,7 +316,7 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
                   <input
                     type="radio"
                     name="correct"
-                    className="h-4 w-4 accent-indigo-700 dark:accent-indigo-500"
+                    className="h-4 w-4 accent-teal-700 dark:accent-teal-400"
                     checked={option.is_correct}
                     aria-label={t('editor.optionCorrectAria', { n: i + 1 })}
                     onChange={() => set({ options: draft.options.map((o, j) => ({ ...o, is_correct: i === j })) })}
@@ -318,13 +358,19 @@ export function QuestionForm({ quizId, question, onDone, onCancel }: {
             value={draft.explanation ?? ''}
             placeholder={t('editor.explanationPlaceholder')}
             onChange={(e) => set({ explanation: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-500"
+            className="w-full rounded-xl border border-[#C9DBD7] bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-teal-600 focus:outline-none focus:ring-3 focus:ring-teal-500/15 dark:border-[#2C4B51] dark:bg-[#0F1E21] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
           />
         </label>
 
+        <SuccessNote message={savedNotice} />
         <ErrorNote message={error} />
-        <div className="flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
           <Button type="submit" disabled={busy}>{t('editor.saveQuestion')}</Button>
+          {!question && (
+            <Button variant="outline" disabled={busy} onClick={() => void save(undefined, true)}>
+              {t('editor.saveAndAdd')}
+            </Button>
+          )}
           <Button variant="outline" onClick={onCancel}>{t('nav.cancel')}</Button>
         </div>
       </form>

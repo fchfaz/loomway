@@ -35,8 +35,8 @@ export function ReadAloudButton({
       onClick={toggle}
       aria-label={speaking ? t('a11y.stopRead') : t('a11y.readAloud')}
       title={speaking ? t('a11y.stopRead') : t('a11y.readAloud')}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 ${
-        speaking ? 'border-indigo-400 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-300' : ''
+      className={`tactile-btn inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#C9DBD7] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-teal-500/50 hover:bg-teal-50/60 dark:border-[#2C4B51] dark:bg-[#122225] dark:text-slate-200 dark:hover:border-teal-400/50 dark:hover:bg-[#183034] ${
+        speaking ? 'border-teal-500 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/60 dark:text-teal-200' : ''
       } ${className}`}
     >
       {speaking ? <VolumeX className="h-3.5 w-3.5" aria-hidden="true" /> : <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />}
