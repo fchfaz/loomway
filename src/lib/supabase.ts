@@ -6,11 +6,12 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const isLocalMode = !Boolean(url && key)
 export const configured = true
 
-const make = (storageKey: string): SupabaseClient =>
+const make = (storageKey: string, sessionScoped = false): SupabaseClient =>
   isLocalMode
-    ? createLocalSupabaseClient(storageKey)
+    ? createLocalSupabaseClient(storageKey, { sessionScoped })
     : createClient(url, key, { auth: { storageKey } })
 
 // Sesi pengajar dan peserta disimpan terpisah, sehingga keduanya bisa dipakai di satu browser.
-export const teacherClient = make('loomway-teacher')
-export const playerClient = make('loomway-player')
+// Sesi peserta menggunakan sessionStorage agar tiap tab bisa menjadi siswa berbeda.
+export const teacherClient = make('loomway-teacher', false)
+export const playerClient = make('loomway-player', true)

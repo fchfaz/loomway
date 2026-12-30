@@ -2,20 +2,24 @@
   "name": "loomway",
   "version": "1.0.0",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3000",
+    "dev": "tsx server.ts",
     "build": "tsc --noEmit && vite build",
+    "start": "node server.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",
+    "@types/express": "^5.0.6",
     "@types/qrcode": "^1.5.6",
+    "express": "^5.3.0",
     "lucide-react": "^1.96.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8",
+    "tsx": "^4.23.18",
     "zod": "^4.6.7"
   },
   "devDependencies": {
