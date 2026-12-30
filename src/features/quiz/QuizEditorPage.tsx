@@ -1,12 +1,31 @@
-import { ArrowDown, ArrowLeft, ArrowUp, ClipboardPaste, Download, Eye, Play, Plus, Shuffle, Trash2, Users, Zap } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  BookOpen,
+  ClipboardPaste,
+  Download,
+  Eye,
+  Play,
+  Plus,
+  Printer,
+  Shuffle,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Users,
+  Wand2,
+  Zap,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppHeader, Button, buttonClass, Card, ErrorNote, Input, Loading, Page, Select } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { LanguageToggle, useI18n } from '../../lib/i18n'
-import { isLocalMode, teacherClient as db } from '../../lib/supabase'
+import { teacherClient as db } from '../../lib/supabase'
 import { ThemeToggle } from '../../lib/theme'
 import type { Question, Quiz, SessionMode } from '../../lib/types'
+import { isSafeImageUrl } from '../live/grading'
 import { BulkImportPanel } from './BulkImportModal'
 import {
   CATEGORY_TAGS,
@@ -18,8 +37,9 @@ import {
   type LevelTag,
 } from './metadata'
 import { createSession, getQuiz } from './queries'
-import { QuestionForm } from './QuestionForm'
+import { QuestionForm, questionTypeLabel } from './QuestionForm'
 import { exportQuizAsJson } from './quizIO'
+import { TeleportPanel } from './TeleportModal'
 
 export function QuizEditorPage() {
   const { quizId = '' } = useParams()
@@ -30,6 +50,8 @@ export function QuizEditorPage() {
   const [questions, setQuestions] = useState<Question[]>([])
   const [editing, setEditing] = useState<Question | 'new' | null>(null)
   const [showBulk, setShowBulk] = useState(false)
+  const [showTeleport, setShowTeleport] = useState(false)
+
   const [shuffleQuestions, setShuffleQuestions] = useState<boolean>(() => {
     try { return window.localStorage.getItem('loomway-shuffle-q') === '1' } catch { return false }
   })
@@ -37,7 +59,10 @@ export function QuizEditorPage() {
     try { return window.localStorage.getItem('loomway-shuffle-o') === '1' } catch { return false }
   })
   const [sessionMode, setSessionMode] = useState<SessionMode>(() => {
-    try { return window.localStorage.getItem('loomway-session-mode') === 'self_paced' ? 'self_paced' : 'live' } catch { return 'live' }
+    try {
+      const saved = window.localStorage.getItem('loomway-session-mode')
+      return saved === 'self_paced' || saved === 'test' ? saved : 'live'
+    } catch { return 'live' }
   })
   const [teamMode, setTeamMode] = useState<boolean>(() => {
     try { return window.localStorage.getItem('loomway-team-mode') === '1' } catch { return false }
@@ -51,6 +76,13 @@ export function QuizEditorPage() {
   const [instantTransition, setInstantTransition] = useState<boolean>(() => {
     try { return window.localStorage.getItem('loomway-instant-tx') !== '0' } catch { return true }
   })
+  const [showLeaderboard, setShowLeaderboard] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('loomway-show-lb') !== '0' } catch { return true }
+  })
+  const [allowPowerups, setAllowPowerups] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('loomway-allow-pu') !== '0' } catch { return true }
+  })
+  const [deadlineLocal, setDeadlineLocal] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -76,6 +108,9 @@ export function QuizEditorPage() {
 
   async function start() {
     try {
+      const deadlineAt = (sessionMode === 'self_paced' || sessionMode === 'test') && deadlineLocal
+        ? new Date(deadlineLocal).toISOString()
+        : null
       const id = await createSession(quizId, {
         shuffleQuestions,
         shuffleOptions,
@@ -83,34 +118,16 @@ export function QuizEditorPage() {
         teamMode,
         teamCount,
         instantTransition,
+        showLeaderboard,
+        allowPowerups,
+        deadlineAt,
       })
       navigate(`/host/${id}`)
     } catch (e) { setError(errorText(e, lang)) }
   }
 
-  const toggleShuffleQ = (next: boolean) => {
-    setShuffleQuestions(next)
-    try { window.localStorage.setItem('loomway-shuffle-q', next ? '1' : '0') } catch { /* ignore */ }
-  }
-  const toggleShuffleO = (next: boolean) => {
-    setShuffleOptions(next)
-    try { window.localStorage.setItem('loomway-shuffle-o', next ? '1' : '0') } catch { /* ignore */ }
-  }
-  const changeMode = (next: SessionMode) => {
-    setSessionMode(next)
-    try { window.localStorage.setItem('loomway-session-mode', next) } catch { /* ignore */ }
-  }
-  const toggleTeamMode = (next: boolean) => {
-    setTeamMode(next)
-    try { window.localStorage.setItem('loomway-team-mode', next ? '1' : '0') } catch { /* ignore */ }
-  }
-  const changeTeamCount = (next: number) => {
-    setTeamCount(next)
-    try { window.localStorage.setItem('loomway-team-count', String(next)) } catch { /* ignore */ }
-  }
-  const toggleInstantTx = (next: boolean) => {
-    setInstantTransition(next)
-    try { window.localStorage.setItem('loomway-instant-tx', next ? '1' : '0') } catch { /* ignore */ }
+  const persist = (key: string, val: string) => {
+    try { window.localStorage.setItem(key, val) } catch { /* ignore */ }
   }
 
   async function handleExport() {
@@ -219,10 +236,28 @@ export function QuizEditorPage() {
               <Eye className="h-4 w-4" aria-hidden="true" />
               {t('editor.preview')}
             </Link>
-            <Button variant="outline" onClick={() => { setShowBulk(!showBulk); setEditing(null) }}>
+            <Link to={`/quiz/${quizId}/preview?mode=flashcards`} className={buttonClass('outline')}>
+              <BookOpen className="h-4 w-4" aria-hidden="true" />
+              {t('editor.flashcards')}
+            </Link>
+            <Button
+              variant={showTeleport ? 'primary' : 'outline'}
+              onClick={() => { setShowTeleport(!showTeleport); setShowBulk(false); setEditing(null) }}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              {t('editor.teleport')}
+            </Button>
+            <Button
+              variant={showBulk ? 'primary' : 'outline'}
+              onClick={() => { setShowBulk(!showBulk); setShowTeleport(false); setEditing(null) }}
+            >
               <ClipboardPaste className="h-4 w-4" aria-hidden="true" />
               {t('editor.bulkPaste')}
             </Button>
+            <Link to={`/quiz/${quizId}/print`} className={buttonClass('outline')}>
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              {t('editor.printWorksheet')}
+            </Link>
             <Button variant="outline" disabled={questions.length === 0} onClick={() => void handleExport()}>
               <Download className="h-4 w-4" aria-hidden="true" />
               {t('nav.exportJson')}
@@ -230,69 +265,101 @@ export function QuizEditorPage() {
           </div>
 
           <div className="space-y-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
-            {isLocalMode && (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-b border-slate-200 pb-3 dark:border-slate-700">
-                <label className="inline-flex items-center gap-2">
-                  <span className="font-medium text-slate-700 dark:text-slate-200">{t('editor.sessionMode')}</span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 border-b border-slate-200 pb-3 dark:border-slate-700">
+              <label className="inline-flex items-center gap-2">
+                <span className="font-medium text-slate-700 dark:text-slate-200">{t('editor.sessionMode')}</span>
+                <Select
+                  aria-label={t('editor.sessionMode')}
+                  value={sessionMode}
+                  onChange={(e) => {
+                    const next = e.target.value as SessionMode
+                    setSessionMode(next); persist('loomway-session-mode', next)
+                  }}
+                  className="py-1 text-xs"
+                >
+                  <option value="live">{t('editor.modeLive')}</option>
+                  <option value="self_paced">{t('editor.modeSelfPaced')}</option>
+                  <option value="test">{t('editor.modeTest')}</option>
+                </Select>
+              </label>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 select-none">
+                <input
+                  type="checkbox"
+                  checked={teamMode}
+                  onChange={(e) => {
+                    setTeamMode(e.target.checked); persist('loomway-team-mode', e.target.checked ? '1' : '0')
+                  }}
+                  className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
+                />
+                <Users className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                <span>{t('editor.teamMode')}</span>
+              </label>
+
+              {teamMode && (
+                <label className="inline-flex items-center gap-1.5">
+                  <span>{t('editor.teamCount')}</span>
                   <Select
-                    aria-label={t('editor.sessionMode')}
-                    value={sessionMode}
-                    onChange={(e) => changeMode(e.target.value as SessionMode)}
+                    aria-label={t('editor.teamCount')}
+                    value={teamCount}
+                    onChange={(e) => {
+                      const n = Number(e.target.value)
+                      setTeamCount(n); persist('loomway-team-count', String(n))
+                    }}
                     className="py-1 text-xs"
                   >
-                    <option value="live">{t('editor.modeLive')}</option>
-                    <option value="self_paced">{t('editor.modeSelfPaced')}</option>
+                    <option value={2}>2</option>
+                    <option value={3}>3</option>
+                    <option value={4}>4</option>
                   </Select>
                 </label>
+              )}
 
+              {sessionMode === 'live' && (
                 <label className="inline-flex cursor-pointer items-center gap-2 select-none">
                   <input
                     type="checkbox"
-                    checked={teamMode}
-                    onChange={(e) => toggleTeamMode(e.target.checked)}
+                    checked={instantTransition}
+                    onChange={(e) => {
+                      setInstantTransition(e.target.checked); persist('loomway-instant-tx', e.target.checked ? '1' : '0')
+                    }}
                     className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
                   />
-                  <Users className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                  <span>{t('editor.teamMode')}</span>
+                  <Zap className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <span>{t('editor.instantTransition')}</span>
                 </label>
+              )}
 
-                {teamMode && (
-                  <label className="inline-flex items-center gap-1.5">
-                    <span>{t('editor.teamCount')}</span>
-                    <Select
-                      aria-label={t('editor.teamCount')}
-                      value={teamCount}
-                      onChange={(e) => changeTeamCount(Number(e.target.value))}
-                      className="py-1 text-xs"
+              {(sessionMode === 'self_paced' || sessionMode === 'test') && (
+                <label className="inline-flex items-center gap-2">
+                  <span>{t('editor.deadline')}</span>
+                  <input
+                    type="datetime-local"
+                    value={deadlineLocal}
+                    onChange={(e) => setDeadlineLocal(e.target.value)}
+                    className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                  {deadlineLocal && (
+                    <button
+                      type="button"
+                      onClick={() => setDeadlineLocal('')}
+                      className="text-rose-600 hover:underline dark:text-rose-400"
                     >
-                      <option value={2}>2</option>
-                      <option value={3}>3</option>
-                      <option value={4}>4</option>
-                    </Select>
-                  </label>
-                )}
-
-                {sessionMode === 'live' && (
-                  <label className="inline-flex cursor-pointer items-center gap-2 select-none">
-                    <input
-                      type="checkbox"
-                      checked={instantTransition}
-                      onChange={(e) => toggleInstantTx(e.target.checked)}
-                      className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
-                    />
-                    <Zap className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                    <span>{t('editor.instantTransition')}</span>
-                  </label>
-                )}
-              </div>
-            )}
+                      {t('editor.clearDeadline')}
+                    </button>
+                  )}
+                </label>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center gap-4">
               <label className="inline-flex cursor-pointer items-center gap-2 select-none">
                 <input
                   type="checkbox"
                   checked={shuffleQuestions}
-                  onChange={(e) => toggleShuffleQ(e.target.checked)}
+                  onChange={(e) => {
+                    setShuffleQuestions(e.target.checked); persist('loomway-shuffle-q', e.target.checked ? '1' : '0')
+                  }}
                   className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
                 />
                 <Shuffle className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
@@ -302,17 +369,55 @@ export function QuizEditorPage() {
                 <input
                   type="checkbox"
                   checked={shuffleOptions}
-                  onChange={(e) => toggleShuffleO(e.target.checked)}
+                  onChange={(e) => {
+                    setShuffleOptions(e.target.checked); persist('loomway-shuffle-o', e.target.checked ? '1' : '0')
+                  }}
                   className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
                 />
                 <Shuffle className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                 <span>{t('editor.shuffleOptions')}</span>
               </label>
+              {sessionMode !== 'test' && (
+                <>
+                  <label className="inline-flex cursor-pointer items-center gap-2 select-none">
+                    <input
+                      type="checkbox"
+                      checked={showLeaderboard}
+                      onChange={(e) => {
+                        setShowLeaderboard(e.target.checked); persist('loomway-show-lb', e.target.checked ? '1' : '0')
+                      }}
+                      className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
+                    />
+                    <Trophy className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span>{t('editor.showLeaderboard')}</span>
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-2 select-none">
+                    <input
+                      type="checkbox"
+                      checked={allowPowerups}
+                      onChange={(e) => {
+                        setAllowPowerups(e.target.checked); persist('loomway-allow-pu', e.target.checked ? '1' : '0')
+                      }}
+                      className="h-4 w-4 rounded accent-indigo-700 dark:accent-indigo-500"
+                    />
+                    <Wand2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    <span>{t('editor.allowPowerups')}</span>
+                  </label>
+                </>
+              )}
             </div>
           </div>
         </Card>
 
         <ErrorNote message={error} />
+
+        {showTeleport && (
+          <TeleportPanel
+            quizId={quizId}
+            onAdded={() => void load()}
+            onClose={() => setShowTeleport(false)}
+          />
+        )}
 
         {showBulk && (
           <BulkImportPanel
@@ -323,7 +428,7 @@ export function QuizEditorPage() {
         )}
 
         <div className="space-y-3">
-          {questions.length === 0 && editing !== 'new' && !showBulk && (
+          {questions.length === 0 && editing !== 'new' && !showBulk && !showTeleport && (
             <Card>
               <p className="text-sm text-slate-600 dark:text-slate-400">{t('editor.emptyQuestions')}</p>
             </Card>
@@ -342,11 +447,34 @@ export function QuizEditorPage() {
               <Card key={q.id} className="space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
-                      {q.type === 'true_false' ? t('editor.typeTf') : t('editor.typeMc')} ·{' '}
-                      {t('editor.seconds', { n: q.time_limit_s })} ·{' '}
-                      {t('editor.points', { n: q.points })} ·{' '}
-                      {t('editor.optionsCount', { n: q.answer_options.length })}
+                    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                      <span className="font-semibold text-indigo-700 dark:text-indigo-400">
+                        {questionTypeLabel(q.type, t as never)}
+                      </span>
+                      {q.type !== 'slide' && (
+                        <>
+                          <span>·</span>
+                          <span>{t('editor.seconds', { n: q.time_limit_s })}</span>
+                        </>
+                      )}
+                      {q.points > 0 && (
+                        <>
+                          <span>·</span>
+                          <span>{t('editor.points', { n: q.points })}</span>
+                        </>
+                      )}
+                      {isSafeImageUrl(q.image_url) && (
+                        <>
+                          <span>·</span>
+                          <span className="text-sky-700 dark:text-sky-400">{t('editor.imageBadge')}</span>
+                        </>
+                      )}
+                      {q.explanation && (
+                        <>
+                          <span>·</span>
+                          <span className="text-emerald-700 dark:text-emerald-400">{t('editor.explanationBadge')}</span>
+                        </>
+                      )}
                     </p>
                     <p className="text-base font-semibold text-slate-900 dark:text-slate-100">
                       <span className="font-mono text-slate-400 tabular-nums dark:text-slate-500">{i + 1}.</span> {q.prompt}
@@ -371,7 +499,7 @@ export function QuizEditorPage() {
                     >
                       <ArrowDown className="h-4 w-4" aria-hidden="true" />
                     </Button>
-                    <Button variant="outline" onClick={() => { setEditing(q); setShowBulk(false) }}>
+                    <Button variant="outline" onClick={() => { setEditing(q); setShowBulk(false); setShowTeleport(false) }}>
                       {t('nav.edit')}
                     </Button>
                     <Button
@@ -386,20 +514,35 @@ export function QuizEditorPage() {
                     </Button>
                   </div>
                 </div>
-                <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
-                  {q.answer_options.map((opt) => (
-                    <li
-                      key={opt.id}
-                      className={`truncate rounded-lg px-3 py-1.5 ${
-                        opt.is_correct
-                          ? 'bg-emerald-50 font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                          : 'bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                      }`}
-                    >
-                      {opt.is_correct ? `✓ ` : ''}{opt.text}
-                    </li>
-                  ))}
-                </ul>
+
+                {q.answer_options.length > 0 && (
+                  <ul className="grid gap-1.5 text-sm sm:grid-cols-2">
+                    {q.answer_options.map((opt) => (
+                      <li
+                        key={opt.id}
+                        className={`truncate rounded-lg px-3 py-1.5 ${
+                          opt.is_correct && q.type !== 'poll'
+                            ? 'bg-emerald-50 font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {opt.is_correct && q.type !== 'poll' ? '✓ ' : ''}{opt.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {q.type === 'fill_blank' && q.accepted_answers && q.accepted_answers.length > 0 && (
+                  <p className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    ✓ {q.accepted_answers.join(' / ')}
+                  </p>
+                )}
+
+                {q.explanation && (
+                  <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+                    {q.explanation}
+                  </p>
+                )}
               </Card>
             ),
           )}
@@ -414,11 +557,15 @@ export function QuizEditorPage() {
           />
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => { setEditing('new'); setShowBulk(false) }}>
+            <Button onClick={() => { setEditing('new'); setShowBulk(false); setShowTeleport(false) }}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t('editor.addQuestion')}
             </Button>
-            <Button variant="outline" onClick={() => { setShowBulk(true); setEditing(null) }}>
+            <Button variant="outline" onClick={() => { setShowTeleport(true); setShowBulk(false); setEditing(null) }}>
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              {t('editor.teleport')}
+            </Button>
+            <Button variant="outline" onClick={() => { setShowBulk(true); setShowTeleport(false); setEditing(null) }}>
               <ClipboardPaste className="h-4 w-4" aria-hidden="true" />
               {t('editor.bulkPaste')}
             </Button>

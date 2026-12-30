@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Button, Card, ErrorNote } from '../../components/ui'
 import { errorText } from '../../lib/errors'
 import { useI18n } from '../../lib/i18n'
-import { teacherClient as db } from '../../lib/supabase'
+import { saveQuestionRpc } from './queries'
 import { BULK_EXAMPLE_EN, BULK_EXAMPLE_ID, parseBulkQuestions } from './bulkParser'
 
 export function BulkImportPanel({
@@ -31,16 +31,7 @@ export function BulkImportPanel({
     try {
       for (let i = 0; i < validItems.length; i++) {
         const q = validItems[i].draft!
-        const { error } = await db.rpc('save_question', {
-          p_quiz_id: quizId,
-          p_question_id: null,
-          p_type: q.type,
-          p_prompt: q.prompt,
-          p_time_limit_s: q.time_limit_s,
-          p_points: q.points,
-          p_options: q.options,
-        })
-        if (error) throw error
+        await saveQuestionRpc(quizId, null, q)
         setSaving({ done: i + 1, total: validItems.length })
       }
       onDone()

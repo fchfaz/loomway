@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { teacherClient as db } from '../../lib/supabase'
-import { formatQuizDescription, parseQuizMeta, CATEGORY_TAGS, LEVEL_TAGS, type CategoryTag, type LevelTag } from './metadata'
-import { getQuiz } from './queries'
+import { CATEGORY_TAGS, formatQuizDescription, LEVEL_TAGS, parseQuizMeta, type CategoryTag, type LevelTag } from './metadata'
+import { getQuiz, saveQuestionRpc } from './queries'
 import { questionSchema } from './schema'
 
 const quizExportSchema = z.object({
@@ -35,6 +35,9 @@ export async function exportQuizAsJson(quizId: string): Promise<void> {
       prompt: q.prompt,
       time_limit_s: q.time_limit_s,
       points: q.points,
+      explanation: q.explanation ?? null,
+      image_url: q.image_url ?? null,
+      accepted_answers: q.accepted_answers ?? null,
       options: q.answer_options.map(({ text, is_correct }) => ({ text, is_correct })),
     })),
   }
@@ -72,16 +75,7 @@ export async function importQuizFromJson(rawText: string): Promise<{ id: string;
   const quizId = created.id as string
   try {
     for (const q of data.questions) {
-      const { error } = await db.rpc('save_question', {
-        p_quiz_id: quizId,
-        p_question_id: null,
-        p_type: q.type,
-        p_prompt: q.prompt,
-        p_time_limit_s: q.time_limit_s,
-        p_points: q.points,
-        p_options: q.options,
-      })
-      if (error) throw error
+      await saveQuestionRpc(quizId, null, q)
     }
   } catch (err) {
     await db.from('quizzes').delete().eq('id', quizId)
@@ -106,16 +100,16 @@ export async function duplicateQuiz(quizId: string, copySuffix: string): Promise
   const newId = created.id as string
   try {
     for (const q of questions) {
-      const { error } = await db.rpc('save_question', {
-        p_quiz_id: newId,
-        p_question_id: null,
-        p_type: q.type,
-        p_prompt: q.prompt,
-        p_time_limit_s: q.time_limit_s,
-        p_points: q.points,
-        p_options: q.answer_options.map(({ text, is_correct }) => ({ text, is_correct })),
+      await saveQuestionRpc(newId, null, {
+        type: q.type,
+        prompt: q.prompt,
+        time_limit_s: q.time_limit_s,
+        points: q.points,
+        explanation: q.explanation ?? null,
+        image_url: q.image_url ?? null,
+        accepted_answers: q.accepted_answers ?? null,
+        options: q.answer_options.map(({ text, is_correct }) => ({ text, is_correct })),
       })
-      if (error) throw error
     }
   } catch (err) {
     await db.from('quizzes').delete().eq('id', newId)

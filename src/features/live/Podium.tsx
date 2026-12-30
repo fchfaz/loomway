@@ -1,6 +1,7 @@
 import { Trophy } from 'lucide-react'
 import { useI18n } from '../../lib/i18n'
 import type { Standing } from '../../lib/types'
+import { getAvatar } from './avatars'
 
 const confettiPieces = [
   { left: '10%', color: 'bg-indigo-500', delay: '0ms' },
@@ -21,7 +22,6 @@ export function Podium({ rows }: { rows: Standing[] }) {
   const second = top[1]
   const third = top[2]
 
-  // Visual podium order: 2nd | 1st | 3rd
   const slots = [
     second && { entry: second, place: 2, height: 'h-28 sm:h-32', bg: 'bg-slate-200 text-slate-900 dark:bg-slate-700 dark:text-slate-100', delay: '140ms' },
     first && { entry: first, place: 1, height: 'h-36 sm:h-44', bg: 'bg-indigo-700 text-white dark:bg-indigo-600', delay: '0ms' },
@@ -55,25 +55,36 @@ export function Podium({ rows }: { rows: Standing[] }) {
       </div>
 
       <div className="relative z-10 mx-auto flex max-w-xl items-end justify-center gap-3 sm:gap-5">
-        {slots.map((slot) => (
-          <div
-            key={slot.entry.nickname}
-            className="animate-podium-rise flex min-w-0 flex-1 flex-col items-center"
-            style={{ animationDelay: slot.delay }}
-          >
-            <p className="mb-1 max-w-full truncate text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-              {slot.entry.nickname}
-            </p>
-            <p className="mb-2 font-mono text-xs font-medium text-slate-600 tabular-nums dark:text-slate-400">
-              {t('podium.points', { n: slot.entry.score })}
-            </p>
+        {slots.map((slot) => {
+          const avatar = getAvatar(slot.entry.avatar)
+          return (
             <div
-              className={`flex w-full items-start justify-center rounded-t-xl pt-4 ${slot.height} ${slot.bg}`}
+              key={slot.entry.nickname}
+              className="animate-podium-rise flex min-w-0 flex-1 flex-col items-center"
+              style={{ animationDelay: slot.delay }}
             >
-              <span className="font-mono text-3xl font-bold tabular-nums">{slot.place}</span>
+              {avatar && (
+                <span
+                  aria-hidden="true"
+                  className={`mb-1.5 inline-flex h-10 w-10 items-center justify-center rounded-full text-xl shadow-xs ${avatar.bg}`}
+                >
+                  {avatar.emoji}
+                </span>
+              )}
+              <p className="mb-1 max-w-full truncate text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+                {slot.entry.nickname}
+              </p>
+              <p className="mb-2 font-mono text-xs font-medium text-slate-600 tabular-nums dark:text-slate-400">
+                {t('podium.points', { n: slot.entry.score })}
+              </p>
+              <div
+                className={`flex w-full items-start justify-center rounded-t-xl pt-4 ${slot.height} ${slot.bg}`}
+              >
+                <span className="font-mono text-3xl font-bold tabular-nums">{slot.place}</span>
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { Copy, Download, Play, Plus, Search, Tag, Trash2, Upload, X } from 'lucide-react'
+import { BookOpen, Copy, Download, Play, Plus, Printer, Search, Tag, Trash2, Upload, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AppHeader, Button, buttonClass, Card, ErrorNote, Input, Loading, Page, Select, SuccessNote } from '../../components/ui'
@@ -406,6 +406,22 @@ export function DashboardPage() {
                       <Link to={`/quiz/${quiz.id}/preview?mode=practice`} className={buttonClass('outline')}>
                         <Play className="h-3.5 w-3.5" aria-hidden="true" />
                         {t('dash.practiceButton')}
+                      </Link>
+                      <Link
+                        to={`/quiz/${quiz.id}/preview?mode=flashcards`}
+                        className={buttonClass('outline')}
+                        aria-label={t('editor.flashcards')}
+                        title={t('editor.flashcards')}
+                      >
+                        <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                      <Link
+                        to={`/quiz/${quiz.id}/print`}
+                        className={buttonClass('outline')}
+                        aria-label={t('editor.printWorksheet')}
+                        title={t('editor.printWorksheet')}
+                      >
+                        <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                       </Link>
                       <Button
                         variant="outline"

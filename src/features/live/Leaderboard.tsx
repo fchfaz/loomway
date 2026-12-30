@@ -2,6 +2,7 @@ import { Flame, Users } from 'lucide-react'
 import { Card } from '../../components/ui'
 import { useI18n } from '../../lib/i18n'
 import type { Standing, TeamStanding } from '../../lib/types'
+import { getAvatar } from './avatars'
 import { formatTeamName, TEAM_META } from './teams'
 
 export function Leaderboard({ rows }: { rows: Standing[] }) {
@@ -12,12 +13,21 @@ export function Leaderboard({ rows }: { rows: Standing[] }) {
       <ol className="divide-y divide-slate-100 dark:divide-slate-800">
         {rows.map((r) => {
           const teamMeta = r.team ? TEAM_META[r.team] : null
+          const avatar = getAvatar(r.avatar)
           return (
             <li key={r.nickname} className="flex items-center justify-between gap-4 py-2.5 text-sm">
               <span className="flex min-w-0 items-center gap-2.5">
                 <span className="w-6 shrink-0 font-mono text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
                   {r.rank}.
                 </span>
+                {avatar && (
+                  <span
+                    aria-hidden="true"
+                    className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${avatar.bg}`}
+                  >
+                    {avatar.emoji}
+                  </span>
+                )}
                 <span className="truncate font-medium text-slate-900 dark:text-slate-100">{r.nickname}</span>
                 {teamMeta && r.team && (
                   <span className={`shrink-0 text-xs font-medium ${teamMeta.colorClass}`}>

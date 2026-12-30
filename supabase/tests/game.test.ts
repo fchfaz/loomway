@@ -174,3 +174,116 @@ describe('scoring', () => {
     expect(await one('select calc_score(1000,$1,20)', [ms])).toBe(score)
   })
 })
+
+describe('fitur Wayground gratis', () => {
+  let wQuiz: string
+  let wSession: string
+  let wPin: string
+
+  it('mendukung semua 7 tipe soal dengan pembahasan & accepted_answers', async () => {
+    await as(A)
+    wQuiz = await one(`insert into quizzes(title) values ('Wayground Full') returning id`)
+    await one(
+      `select save_question($1,null,'multi_select','Pilih angka genap',20,1000,$2,'2 dan 4 adalah genap','https://example.com/img.png',null)`,
+      [wQuiz, JSON.stringify([
+        { text: '2', is_correct: true },
+        { text: '3', is_correct: false },
+        { text: '4', is_correct: true },
+      ])],
+    )
+    await one(
+      `select save_question($1,null,'fill_blank','Bahasa Jepang dari air?',20,1000,'[]'::jsonb,'水 dibaca mizu',null,$2)`,
+      [wQuiz, JSON.stringify(['mizu', 'みず', '水'])],
+    )
+    await one(
+      `select save_question($1,null,'poll','Suka kuis ini?',15,0,$2,null,null,null)`,
+      [wQuiz, JSON.stringify([{ text: 'Ya' }, { text: 'Banget' }])],
+    )
+    await one(
+      `select save_question($1,null,'open_ended','Tulis pendapatmu',30,0,'[]'::jsonb,null,null,null)`,
+      [wQuiz],
+    )
+    await one(
+      `select save_question($1,null,'slide','Materi Pengantar',30,0,'[]'::jsonb,'Baca sebelum lanjut.',null,null)`,
+      [wQuiz],
+    )
+    const count = await one('select count(*)::int from questions where quiz_id = $1', [wQuiz])
+    expect(count).toBe(5)
+  })
+
+  it('mode self_paced + team_mode + avatar + double points + review', async () => {
+    await as(A)
+    wSession = await one(
+      `select create_session($1,false,false,'self_paced',true,2,true,true,true,null)`,
+      [wQuiz],
+    )
+    const hostInit = await one('select get_session_state($1)', [wSession])
+    wPin = hostInit.pin
+    expect(hostInit.mode).toBe('self_paced')
+    expect(hostInit.team_mode).toBe(true)
+
+    await as(P1)
+    await one(`select join_session($1,'Siti','fox')`, [wPin])
+    await as(P2)
+    await one(`select join_session($1,'Dodi','panda')`, [wPin])
+
+    await as(A)
+    const st = await one('select get_session_state($1)', [wSession])
+    await one('select advance_session($1,$2,$3)', [wSession, st.version, 'start'])
+
+    // P1 answers all 5 items
+    await as(P1)
+    // 1. multi_select (with double points power-up)
+    let pState = await one('select get_session_state($1)', [wSession])
+    expect(pState.question.type).toBe('multi_select')
+    const evenIds = pState.question.options.filter((o: any) => o.text === '2' || o.text === '4').map((o: any) => o.id)
+    expect(await one('select submit_answer($1,null,$2::jsonb,null,true)', [pState.question.id, JSON.stringify(evenIds)])).toBe('accepted')
+
+    // 2. fill_blank
+    pState = await one('select get_session_state($1)', [wSession])
+    expect(pState.question.type).toBe('fill_blank')
+    expect(await one('select submit_answer($1,null,null,$2,false)', [pState.question.id, '  MIZU '])).toBe('accepted')
+
+    // 3. poll
+    pState = await one('select get_session_state($1)', [wSession])
+    expect(pState.question.type).toBe('poll')
+    expect(await one('select submit_answer($1,$2,null,null,false)', [pState.question.id, pState.question.options[0].id])).toBe('accepted')
+
+    // 4. open_ended
+    pState = await one('select get_session_state($1)', [wSession])
+    expect(pState.question.type).toBe('open_ended')
+    expect(await one('select submit_answer($1,null,null,$2,false)', [pState.question.id, 'Seru sekali!'])).toBe('accepted')
+
+    // 5. slide
+    pState = await one('select get_session_state($1)', [wSession])
+    expect(pState.question.type).toBe('slide')
+    expect(pState.question.explanation).toBe('Baca sebelum lanjut.')
+    expect(await one('select submit_answer($1,null,null,$2,false)', [pState.question.id, 'read'])).toBe('accepted')
+
+    // Self-paced done state includes review, avatar, team leaderboard, and 2x + streak score
+    pState = await one('select get_session_state($1)', [wSession])
+    expect(pState.me.self_paced_done).toBe(true)
+    expect(pState.me.avatar).toBe('fox')
+    expect(pState.me.team).toBe('team-1')
+    expect(pState.me.correct_count).toBe(2)
+    expect(pState.me.score).toBeGreaterThan(2500) // double points on Q1 (~2000) + Q2 (1000) + streak bonus (100)
+    expect(pState.me.review).toHaveLength(4) // excludes slide
+    expect(pState.team_leaderboard).toHaveLength(2)
+
+    await as(A)
+    const endSt = await one('select get_session_state($1)', [wSession])
+    await one('select advance_session($1,$2,$3)', [wSession, endSt.version, 'finish'])
+  })
+
+  it('mode test menyembunyikan leaderboard dari peserta selama kuis', async () => {
+    await as(A)
+    const tSession = await one(
+      `select create_session($1,false,false,'test',false,2,true,true,true,null)`,
+      [wQuiz],
+    )
+    const tInit = await one('select get_session_state($1)', [tSession])
+    expect(tInit.show_leaderboard).toBe(false)
+    expect(tInit.allow_powerups).toBe(false)
+    await one('select advance_session($1,$2,$3)', [tSession, tInit.version, 'finish'])
+  })
+})

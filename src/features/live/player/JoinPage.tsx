@@ -5,6 +5,7 @@ import { errorText } from '../../../lib/errors'
 import { LanguageToggle, useI18n } from '../../../lib/i18n'
 import { playerClient as db } from '../../../lib/supabase'
 import { ThemeToggle } from '../../../lib/theme'
+import { AVATAR_OPTIONS, readSavedAvatar, saveAvatar } from '../avatars'
 
 export function JoinPage() {
   const navigate = useNavigate()
@@ -12,8 +13,14 @@ export function JoinPage() {
   const { t, lang } = useI18n()
   const initialPin = (searchParams.get('pin') ?? '').replace(/\D/g, '').slice(0, 6)
   const [pin, setPin] = useState(initialPin)
+  const [avatar, setAvatar] = useState<string>(readSavedAvatar)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  const pickAvatar = (id: string) => {
+    setAvatar(id)
+    saveAvatar(id)
+  }
 
   async function join(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -22,7 +29,6 @@ export function JoinPage() {
     try {
       let { data: { session } } = await db.auth.getSession()
       if (session) {
-        // Sesi lama dari project Supabase lain (atau sebelum database direset) harus dibuang.
         const { error } = await db.auth.getUser()
         if (error && [401, 403, 404].includes(error.status ?? 0)) {
           await db.auth.signOut({ scope: 'local' })
@@ -37,6 +43,7 @@ export function JoinPage() {
       const { data, error } = await db.rpc('join_session', {
         p_pin: cleanPin,
         p_nickname: String(form.get('nickname')),
+        p_avatar: avatar,
       })
       if (error) throw error
       navigate(`/play/${data}`)
@@ -92,6 +99,29 @@ export function JoinPage() {
                 className="py-2.5 text-base"
               />
             </label>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('join.avatarLabel')}</legend>
+              <div className="grid grid-cols-6 gap-2">
+                {AVATAR_OPTIONS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => pickAvatar(item.id)}
+                    aria-label={item.label}
+                    aria-pressed={avatar === item.id}
+                    className={`flex h-11 items-center justify-center rounded-xl text-xl transition ${item.bg} ${
+                      avatar === item.id
+                        ? 'ring-2 ring-indigo-700 ring-offset-2 dark:ring-indigo-400 dark:ring-offset-slate-900'
+                        : 'opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    {item.emoji}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
             <Button type="submit" className="w-full py-3 text-base" disabled={busy}>
               {t('join.submit')}
             </Button>

@@ -9,8 +9,10 @@ import { JoinPage } from '../features/live/player/JoinPage'
 import { PlayPage } from '../features/live/player/PlayPage'
 import { DashboardPage } from '../features/quiz/DashboardPage'
 import { PreviewPage } from '../features/quiz/PreviewPage'
+import { PrintableQuizPage } from '../features/quiz/PrintableQuizPage'
 import { QuizEditorPage } from '../features/quiz/QuizEditorPage'
 import { ResultsPage } from '../features/results/ResultsPage'
+import { AccessibilityProvider } from '../lib/accessibility'
 import { I18nProvider } from '../lib/i18n'
 import { configured } from '../lib/supabase'
 import { ThemeProvider } from '../lib/theme'
@@ -26,6 +28,7 @@ const router = createBrowserRouter([
       { path: '/', element: <DashboardPage /> },
       { path: '/quiz/:quizId', element: <QuizEditorPage /> },
       { path: '/quiz/:quizId/preview', element: <PreviewPage /> },
+      { path: '/quiz/:quizId/print', element: <PrintableQuizPage /> },
       { path: '/host/:sessionId', element: <HostPage /> },
       { path: '/results/:sessionId', element: <ResultsPage /> },
     ],
@@ -36,11 +39,13 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <I18nProvider>
-        {configured
-          ? <AuthProvider><RouterProvider router={router} /></AuthProvider>
-          : <Page narrow><ErrorNote message="Konfigurasi belum ada. Salin .env.example menjadi .env.local lalu isi URL dan anon key Supabase." /></Page>}
-      </I18nProvider>
+      <AccessibilityProvider>
+        <I18nProvider>
+          {configured
+            ? <AuthProvider><RouterProvider router={router} /></AuthProvider>
+            : <Page narrow><ErrorNote message="Konfigurasi belum ada. Salin .env.example menjadi .env.local lalu isi URL dan anon key Supabase." /></Page>}
+        </I18nProvider>
+      </AccessibilityProvider>
     </ThemeProvider>
   </StrictMode>,
 )

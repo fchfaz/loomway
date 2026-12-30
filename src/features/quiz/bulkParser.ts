@@ -52,9 +52,15 @@ function parseSingleBlock(rawBlock: string, index: number): ParsedBulkItem {
   const isTrueFalse =
     options.length === 2 &&
     options.every((o) => /^(benar|salah|true|false)$/i.test(o.text))
+  const correctCount = options.filter((o) => o.is_correct).length
+  const isMultiSelect = !isTrueFalse && correctCount > 1
 
   const candidate = {
-    type: isTrueFalse ? ('true_false' as const) : ('multiple_choice' as const),
+    type: isTrueFalse
+      ? ('true_false' as const)
+      : isMultiSelect
+        ? ('multi_select' as const)
+        : ('multiple_choice' as const),
     prompt,
     time_limit_s: 20,
     points: 1000,
