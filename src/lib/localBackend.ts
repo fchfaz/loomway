@@ -125,20 +125,42 @@ export function createLocalSupabaseClient(
 
   const apiFetch = async (path: string, body?: unknown, method: 'GET' | 'POST' = 'POST'): Promise<QueryResult> => {
     const token = getToken()
-    const headers: Record<string, string> = {}
+    const headers: Record<string, string> = { Accept: 'application/json' }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     if (token) headers.Authorization = `Bearer ${token}`
-    try {
-      const res = await fetch(path, {
-        method,
-        headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-      })
-      const json = (await res.json()) as QueryResult
-      return json
-    } catch {
-      return { data: null, error: { message: 'Koneksi ke server terputus. Coba lagi.' } }
+    const payload = body !== undefined ? JSON.stringify(body) : undefined
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(path, {
+          method,
+          headers,
+          body: payload,
+          credentials: 'same-origin',
+          cache: 'no-store',
+        })
+        if (attempt === 0 && (res.status === 502 || res.status === 503 || res.status === 504)) {
+          await new Promise((r) => window.setTimeout(r, 600))
+          continue
+        }
+        const text = await res.text()
+        if (!text) {
+          return { data: null, error: { message: 'server_unavailable', status: res.status } }
+        }
+        try {
+          return JSON.parse(text) as QueryResult
+        } catch {
+          return { data: null, error: { message: 'server_unavailable', status: res.status } }
+        }
+      } catch {
+        if (attempt === 0) {
+          await new Promise((r) => window.setTimeout(r, 600))
+          continue
+        }
+        return { data: null, error: { message: 'network' } }
+      }
     }
+    return { data: null, error: { message: 'network' } }
   }
 
   // Per-client SSE stream synced across tabs, incognito browsers, and separate devices

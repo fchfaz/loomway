@@ -175,7 +175,19 @@ function writeDbNow(): void {
   fs.renameSync(tmpFile, DB_FILE)
 }
 
-function saveDb(): void {
+function saveDb(immediate = false): void {
+  if (immediate) {
+    if (persistTimer) {
+      clearTimeout(persistTimer)
+      persistTimer = null
+    }
+    try {
+      writeDbNow()
+    } catch {
+      // Keep running in memory if disk write hits a transient error.
+    }
+    return
+  }
   if (persistTimer) return
   persistTimer = setTimeout(() => {
     persistTimer = null
@@ -224,7 +236,7 @@ function verifyPassword(password: string, stored: string | null): boolean {
 function createAuthSession(user: ServerUser) {
   const token = crypto.randomBytes(32).toString('base64url')
   db.sessions[token] = user.id
-  saveDb()
+  saveDb(true)
   const nowSec = Math.floor(Date.now() / 1000)
   return {
     access_token: token,
@@ -1501,11 +1513,32 @@ app.get('/api/local/events', (req: Request, res: Response) => {
 })
 
 app.use('/api', (_req: Request, res: Response) => {
-  res.status(404).json({ error: 'not_found' })
+  res.status(404).json({ data: null, error: { message: 'not_found' } })
 })
 
+// Ensure API errors (including malformed JSON bodies) always respond with JSON
+app.use((err: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+  if (!req.path.startsWith('/api/')) return next(err)
+  const status = typeof err?.status === 'number' ? err.status : 500
+  res.status(status).json({
+    data: null,
+    error: { message: status === 400 ? 'invalid_request' : 'server_unavailable', status },
+  })
+})
+
+function resolvePort(): number {
+  const envPort = Number(process.env.PORT)
+  if (Number.isFinite(envPort) && envPort > 0) return envPort
+  const idx = process.argv.indexOf('--port')
+  if (idx !== -1 && process.argv[idx + 1]) {
+    const cliPort = Number(process.argv[idx + 1])
+    if (Number.isFinite(cliPort) && cliPort > 0) return cliPort
+  }
+  return 3000
+}
+
 async function start() {
-  const port = Number(process.env.PORT) || 3000
+  const port = resolvePort()
   const isProd = process.env.NODE_ENV === 'production'
 
   if (isProd) {

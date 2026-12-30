@@ -434,6 +434,8 @@ const idDict = {
   'err.no_participants': 'Belum ada peserta yang bergabung.',
   'err.stale_state': 'Status sesi sudah berubah. Layar diperbarui.',
   'err.powerup_used': 'Power-up 50/50 sudah digunakan pada sesi ini.',
+  'err.network': 'Koneksi ke server terputus. Coba lagi.',
+  'err.server_unavailable': 'Server kuis belum merespons atau sedang dimulai ulang. Muat ulang halaman lalu coba lagi.',
   'err.generic': 'Terjadi kesalahan. Coba lagi.',
 } as const
 
@@ -869,6 +871,8 @@ const enDict: Record<TranslationKey, string> = {
   'err.no_participants': 'No participants have joined yet.',
   'err.stale_state': 'Session state changed. Refreshing screen.',
   'err.powerup_used': 'The 50/50 power-up was already used in this session.',
+  'err.network': 'Connection to server lost. Please try again.',
+  'err.server_unavailable': 'The quiz server is not responding or is restarting. Refresh the page and try again.',
   'err.generic': 'Something went wrong. Please try again.',
 }
 
